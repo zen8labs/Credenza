@@ -166,6 +166,11 @@ scripts/vm/vm.sh run './pad-test hold --yes xbox-360'  # for Hub or a game: pres
 
 It is run as the user who plays, and asks for root by itself. On a real machine every program that is open sees these gamepads.
 
+### A real graphics card
+
+`scripts/console.sh prepare` puts what is built in `target/console`, with data of its own, and `scripts/console.sh` starts it at a console of this computer
+(ADR-0110). It is for whoever maintains Credenza, not for agents. The display has to be plugged into the card that is to be tried. The logs say what each program has open.
+
 ### The image
 
 The image (ADR-0098) has a machine of its own. `make vm` makes both and opens a window with it; step by step:
@@ -599,7 +604,7 @@ changed it, and add a new number for a new decision. Numbers are never used agai
     Neither that user nor `root` has a password, so neither can be logged in to; Hub is never `root`. What it asks for, such as Wi-Fi or turning off, everybody at the screen may do as Fedora has it. No service listens to the network.
   - *It calls itself Credenza*, as whoever changes Fedora may not call it that: `generic-release` takes the place of `fedora-release`, with an `os-release` of our own, and the firmware shows the name too.
     Only the folder `EFI/fedora` is still there, as the signed grub looks for its configuration in it.
-  - *All firmware for Wi-Fi, Bluetooth, sound, Intel and AMD is there*, as nothing can be downloaded without Wi-Fi. NVIDIA is for later: until then the firmware draws, and the processor.
+  - *All firmware for Wi-Fi, Bluetooth, sound, Intel and AMD is there*, as nothing can be downloaded without Wi-Fi. NVIDIA has none: the picture of the computer stays, and the processor draws, until its driver is installed (ADR-0110).
     `kernel-modules-extra` is there for `xpad`, the driver of gamepads of the Xbox with a cable and of all that are like them, which Fedora keeps out of `kernel-modules`. *Tried* with the driver itself, on USB
     gamepads that only the kernel had (`vhci-hcd`), of Microsoft and of another maker: in Hub, and the first in a game. *Not tried:* a real one.
   - *Trying it:* `scripts/vm/image.sh` starts it as a computer would. It has no way in, so systemd is handed a shell by the firmware of QEMU (`systemd.extra-unit`), and nothing in the image is made for trials.
@@ -620,7 +625,7 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   - *H.265 is not played.* Fedora has nothing for it. RPM Fusion has, and Hub may use that for drivers (ADR-0106), but whether films get it is not decided.
   - *Videos of the screen* are still only encoded by a graphics card (ADR-0064), and the drivers of Fedora leave H.264 out, so there are others (ADR-0106).
 - **0102 — *Settings › Utilities › Hardware* says what has no driver**, by what the kernel and udev know, and only where no desktop shows it. Graphics, sound, networks and Bluetooth are always listed, other things only when they lack one.
-  A graphics card has a driver and can still leave the drawing to the processor, which is said too. `hardware.rs` reads a folder, so that tests can have any machine; finding NVIDIA cards will begin there.
+  A graphics card has a driver and can still leave the drawing to the processor, which is said too. `hardware.rs` reads a folder, so that tests can have any machine.
 - **0103 — An update of the machine is made in a copy, and has to show that it works** (`update-system` in `packaging/rpm/machine`). Credenza is in packages of its own,
   in a signed repository, so `dnf5` updates it together with Fedora.
   1. The packages are downloaded, and then installed in `root-next`, a snapshot of the running system. If the power goes, or anything fails, nothing has changed.
@@ -670,7 +675,7 @@ changed it, and add a new number for a new decision. Numbers are never used agai
 - **0106 — Drivers that Fedora leaves out come from RPM Fusion, once the user agrees** (`drivers.rs`, and `update-system drivers-…`), and only where Hub is all there is.
   Changed by ADR-0108: those for Intel and AMD are in the image, so nobody is asked about them any more.
   Now that is what encodes H.264 on cards by Intel and AMD, without which there are no videos of the screen.
-  - *What is missing is found by trying:* if no encoder of `hub-recorder` makes a few frames, the driver for the maker of the card is offered. There is no table of cards. For Intel there are two, for
+  - *What is missing is found by trying:* if no encoder of `hub-recorder` makes a few frames, the driver for the maker of the card is offered. There is no table of cards for these. For Intel there are two, for
     new and for old cards; both are installed, and `libva` takes the one that works. Afterwards the same trial says in *Settings › Utilities › Hardware* whether the screen can be recorded.
   - *The user is asked once*, when there is a network and the first start is over, with the size, where it is from and the kind of license. It is a row of the first start too, and of *Hardware*. Whoever says no
     is only asked again when another card needs something else.
@@ -687,10 +692,25 @@ changed it, and add a new number for a new decision. Numbers are never used agai
     same file, `rpmfusion.repo`.
   - *`libva-intel-media-driver` of Fedora is gone*, as it is the same driver with less in it.
   - *Cost:* the driver of AMD fits one version of Mesa only. While RPM Fusion is behind Fedora, no image can be made, and Mesa waits on all machines, not only on those by AMD.
-  - *Asking and installing stay in the code*, for the driver of NVIDIA, which is still to be done.
+  - *Asking and installing stay in the code*, for the driver of NVIDIA (ADR-0110).
   - *Playing films is as before* (ADR-0101): H.264 by the codec of Cisco, and no H.265.
   - *Tried:* the image in a virtual machine whose card says that it is by AMD: with the driver nobody is asked, and without it Hub offers it and `update-system` installs it. The driver for Intel, with GStreamer
     and all else out of the image, encodes 1080p on a real card (UHD Graphics of 2020). *Not tried:* a recording by Hub on the image with a real card, the older driver for Intel, and any card by AMD.
+- **0110 — Cards by NVIDIA get the driver that NVIDIA makes, once the user agrees** (`drivers.rs`, and `update-system drivers-nvidia`): GeForce GTX 16, RTX and all since then. It is offered, installed and proven
+  like the others of ADR-0106. *Why not in the image:* it is proprietary, takes 2 GB, and is of no use on other cards.
+  - *Which cards* is one number in the source: all from `0x1e02` on. Cards that are newer than the driver are offered it too, and the machine then goes back by itself. GTX 900 and 10 would take
+    `akmod-nvidia-580xx`, which is left out for now.
+  - *Nouveau and Nova do not load* (`modprobe.d`). The image has no firmware for them, and without it they may take away the picture of the firmware and bring none. The processor draws until the driver is there.
+    Their firmware would be 104 MB, for a driver that is replaced anyway. *Cost:* the processor also draws for old cards that Nouveau may drive without firmware.
+  - *The module is built on the machine*, in the copy, for the kernel that the copy starts. Fedora keeps `kernel-devel` for its newest kernel only, so that kernel comes with the driver. `update-system` runs `akmods` itself,
+    as the package does so without saying what came of it. A copy whose newest kernel has no module of the right version is not used. That goes for all later updates too: until the driver has caught up, the machine
+    stays as it is, and gets no other updates either.
+  - *It has to draw:* if the processor still does after the installation, the machine goes back. The user is not asked again then, but finds it in *Hardware*.
+  - *Secure Boot* lets no module run that nobody signed. So nothing is offered then, and *Hardware* says why. Enrolling a key is left out.
+  - *4 GB have to be free*, for the packages, what they become, and the module while it is built.
+  - *Tried* in a virtual machine that pretends to have such a card: the question, saying no, the installation from RPM Fusion with the module (620.85.02), going back as nothing drew, an update that was kept, a kernel
+    without a module, a full drive, no network, and Secure Boot. *Not tried:* any card by NVIDIA. So it is not known whether the `hub-compositor` shows anything with the driver, which card games and mpv take in a computer
+    with two, and whether the picture of the firmware stays without it. `scripts/console.sh` and the image on a USB drive are for that, and no image with this is to be released before.
 - **0075 — Hub and its programs speak JSON-RPC over standard input and output** (`hub-pipe`, [`hub-pipe/README.md`](./crates/hub-pipe/README.md)).
   Standard error is the log. Stopping says `quit` first, and signals after three seconds. The input ends when Hub is gone.
 - **0030 — Players are set up per type, collection and item**, few and typed. Not set means the player's default for mpv and

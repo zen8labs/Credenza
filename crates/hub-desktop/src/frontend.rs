@@ -858,11 +858,14 @@ impl Frontend {
                 self.session.ask_for_drivers();
                 Ok(())
             }
-            DriverRequest::Install => self.drivers.install(),
-            DriverRequest::Refuse => {
+            // Either way the user has answered, and is not asked again if the machine goes back to what it was.
+            DriverRequest::Install | DriverRequest::Refuse => {
                 let missing = self.drivers.shown(&self.storage.settings.borrow()).missing;
                 self.storage.settings.borrow_mut().refuse(&missing);
-                Ok(())
+                match request {
+                    DriverRequest::Install => self.drivers.install(&missing),
+                    _ => Ok(()),
+                }
             }
         };
         match done {

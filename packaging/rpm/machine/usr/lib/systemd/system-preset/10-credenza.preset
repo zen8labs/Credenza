@@ -2,4 +2,6 @@
 disable dnf5-automatic.timer
 disable dnf-makecache.timer
 disable dnf5-makecache.timer
+# update-system builds modules, and never in the system that runs.
+disable akmods.service
 enable credenza-trial.service

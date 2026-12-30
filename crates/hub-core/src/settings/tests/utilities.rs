@@ -112,6 +112,29 @@ fn the_hardware_that_does_not_work_is_counted() {
 }
 
 #[test]
+fn what_secure_boot_keeps_from_running_is_said_and_not_offered() {
+    let mut pages = pages(Preferences {
+        hardware: vec![Part {
+            kind: PartKind::Graphics,
+            name: "NVIDIA Quadro T2000".into(),
+            state: PartState::NoDriver,
+        }],
+        drivers: Drivers {
+            is_locked_out: true,
+            ..Drivers::default()
+        },
+        ..preferences()
+    });
+    open(&mut pages, &["Utilities", "Hardware"]);
+    let shown = [
+        "Graphics No driver · NVIDIA Quadro T2000",
+        "Drivers NVIDIA needs Secure Boot turned off",
+    ];
+    assert_eq!(labels(&pages), shown);
+    assert_eq!(press(&mut pages, &[Down, Confirm]), None);
+}
+
+#[test]
 fn missing_drivers_are_installed_from_the_list_of_hardware() {
     let row = |state, is_asked_for| {
         let mut pages = pages(Preferences {

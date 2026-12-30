@@ -117,6 +117,7 @@ fn read(says: &[u8]) -> Result<News, serde_json::Error> {
             "check" => UpdateStep::Look,
             "download" => UpdateStep::Download,
             "match" => UpdateStep::Match,
+            "space" => UpdateStep::Space,
             "back" => UpdateStep::GoBack,
             _ => UpdateStep::Install,
         }),
@@ -205,7 +206,7 @@ mod tests {
     #[test]
     fn drivers_are_asked_for_by_their_names_in_order() {
         // The rule of polkit knows no others.
-        let all = "credenza-update@drivers-intel-amd.service";
+        let all = "credenza-update@drivers-intel-amd-nvidia.service";
         assert_eq!(unit_of(&Driver::ALL), all);
         let one = unit_of(&[Driver::AmdVideo]);
         assert_eq!(one, "credenza-update@drivers-amd.service");

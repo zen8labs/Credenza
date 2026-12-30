@@ -24,7 +24,7 @@ If your computer already has a desktop, [install the Flatpak](Installation) inst
 |---|---|
 | Processor | 64-bit (x86-64) |
 | Firmware | UEFI, as in most computers since about 2012 |
-| Graphics | Intel or AMD. NVIDIA cards show a picture, but without acceleration: enough for videos and older games at most |
+| Graphics | Intel, AMD, or NVIDIA from GeForce GTX 16 and RTX on, which need a [driver](#nvidia). Not tried on a real NVIDIA card yet. Older NVIDIA cards show a picture, but without acceleration: enough for videos and older games at most |
 | Memory | 4 GB |
 | Drive | 16 GB or more. An SSD is recommended |
 
@@ -89,6 +89,18 @@ Your content, settings, networks and paired gamepads are kept in every case.
 | [Recording the screen](Captures) | Needs a graphics card that encodes H.264 |
 
 **Settings › Utilities › Hardware** shows what the computer has, whether the screen can be recorded, and what lacks a driver.
+
+### NVIDIA
+
+The image does not contain the NVIDIA driver, which is proprietary. Until it is installed, there is a picture without acceleration.
+
+1. Connect the computer to a network. Credenza asks once whether to install the driver, from [RPM Fusion](https://rpmfusion.org). Later it is in **Settings › Utilities › Hardware**.
+2. The download is about 580 MB, and the driver needs 4 GB of free space. The installation takes several minutes. You can keep playing meanwhile.
+3. Restart when Credenza asks. If the driver does not work, the computer goes back to how it was.
+
+- Secure Boot must be turned off in the firmware settings of the computer. **Hardware** shows if it is in the way.
+- An [update](#updates) that brings a new Linux kernel waits until the driver works with it. Credenza then says *Not out for this version yet*.
+- GeForce GTX 10 and older are not supported by this driver.
 
 See [Running Without a Desktop](Running-Without-a-Desktop) for displays, sound, networks and Bluetooth, which work the same on the image.
 

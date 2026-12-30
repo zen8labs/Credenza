@@ -46,6 +46,8 @@ pub enum UpdateStep {
     Download,
     /// Finding what fits this version of the system: a driver can come some days after it.
     Match,
+    /// Finding room on the drive.
+    Space,
     Install,
     GoBack,
 }

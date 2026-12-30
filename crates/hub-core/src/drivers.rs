@@ -8,16 +8,19 @@ pub enum Driver {
     IntelVideo,
     /// The same for AMD.
     AmdVideo,
+    /// The one with which cards of NVIDIA do anything at all.
+    Nvidia,
 }
 
 impl Driver {
-    pub const ALL: [Self; 2] = [Self::IntelVideo, Self::AmdVideo];
+    pub const ALL: [Self; 3] = [Self::IntelVideo, Self::AmdVideo, Self::Nvidia];
 
     /// What it is stored as, and what the machine is asked for.
     pub fn id(self) -> &'static str {
         match self {
             Self::IntelVideo => "intel",
             Self::AmdVideo => "amd",
+            Self::Nvidia => "nvidia",
         }
     }
 
@@ -26,6 +29,7 @@ impl Driver {
         match self {
             Self::IntelVideo => 10,
             Self::AmdVideo => 15,
+            Self::Nvidia => 580,
         }
     }
 }
@@ -40,6 +44,8 @@ pub struct Drivers {
     /// Whether the user had them installed since Hub started. How that goes is a
     /// [`SystemUpdate`](crate::SystemUpdate).
     pub is_asked_for: bool,
+    /// Whether there is one for a card of NVIDIA, which Secure Boot would not let run.
+    pub is_locked_out: bool,
     /// Whether a graphics card can make videos, which was tried. Nothing while that is not known.
     pub records: Option<bool>,
 }

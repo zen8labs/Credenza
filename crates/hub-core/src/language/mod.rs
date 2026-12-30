@@ -303,6 +303,8 @@ pub struct SettingsTexts {
     /// The row about drivers that are missing, and what it says with so many megabytes to download.
     pub drivers: &'static str,
     pub drivers_missing: fn(u32) -> String,
+    /// What the row says if Secure Boot is in the way of the one for NVIDIA.
+    pub drivers_locked_out: &'static str,
     /// Whether to install these, with so many megabytes to download: what they are for, who makes them, and
     /// under which license.
     pub drivers_question: fn(&[Driver], u32) -> String,

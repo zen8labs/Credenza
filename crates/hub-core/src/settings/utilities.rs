@@ -114,7 +114,11 @@ impl SettingsPages {
             let state = (texts.records)(records);
             Row::new(texts.recording, Action::Nothing).value(state)
         });
-        rows.chain(records).chain(self.drivers_row()).collect()
+        let locked_out = self.preferences.drivers.is_locked_out;
+        let locked_out = locked_out
+            .then(|| Row::new(texts.drivers, Action::Nothing).value(texts.drivers_locked_out));
+        let drivers = self.drivers_row().into_iter().chain(locked_out);
+        rows.chain(records).chain(drivers).collect()
     }
 
     /// The drivers that are missing, or how far installing them is.

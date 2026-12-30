@@ -311,6 +311,7 @@ pub(super) const TEXTS: Texts = Texts {
             UpdateState::Failed(UpdateStep::Look) => "Could not look for updates".into(),
             UpdateState::Failed(UpdateStep::Download) => "Could not be downloaded".into(),
             UpdateState::Failed(UpdateStep::Match) => "Not out for this version yet".into(),
+            UpdateState::Failed(UpdateStep::Space) => "Not enough space".into(),
             UpdateState::Failed(UpdateStep::Install) => "Could not be installed".into(),
             UpdateState::Failed(UpdateStep::GoBack) => "Could not go back".into(),
         },
@@ -339,18 +340,22 @@ pub(super) const TEXTS: Texts = Texts {
         records: |can| if can { "Works" } else { "Not possible" },
         drivers: "Drivers",
         drivers_missing: |size| format!("Not installed · {size} MB"),
+        drivers_locked_out: "NVIDIA needs Secure Boot turned off",
         drivers_question: |which, size| {
             let cards: Vec<_> = which
                 .iter()
                 .map(|driver| match driver {
                     Driver::IntelVideo => "Intel",
                     Driver::AmdVideo => "AMD",
+                    Driver::Nvidia => "NVIDIA",
                 })
                 .collect();
             let cards = cards.join(" and ");
-            format!(
-                "Install {cards} drivers for screen recording?\n{size} MB · RPM Fusion · open source"
-            )
+            let (purpose, license) = match which.contains(&Driver::Nvidia) {
+                true => ("", "proprietary"),
+                false => (" for screen recording", "open source"),
+            };
+            format!("Install {cards} drivers{purpose}?\n{size} MB · RPM Fusion · {license}")
         },
         drivers_options: ["Not now", "Install"],
         drivers_ready: "Restart to use the new drivers?",

@@ -2,7 +2,7 @@
 # Updates all of the system, and never the one that runs (ADR-0103). credenza-update@.service starts this as root:
 #   update-system check      says what there is
 #   update-system install    updates a copy of the system, which is the next to start
-#   update-system drivers-…  installs drivers of RPM Fusion in such a copy: drivers-intel, drivers-amd or drivers-intel-amd
+#   update-system drivers-…  installs drivers of RPM Fusion in such a copy: drivers- and one or more of intel, amd and nvidia
 #   update-system back       has the system from before the last update be the next to start
 # credenza-trial.service starts this whenever the machine does:
 #   update-system trial      keeps an update once Credenza runs with it, or goes back
@@ -19,6 +19,8 @@ efi=/boot/efi
 trials=$efi/EFI/credenza/trial.env
 # Whether the graphics card drew before the last update: "card" or "processor", as Credenza says in a file of the same name.
 drew=/var/lib/credenza/graphics
+# What a driver of NVIDIA takes on the drive, in megabytes: the packages, what they become, and the module that is built.
+nvidia_takes=4000
 # How long Credenza has to run, in seconds, for an update to be kept.
 proven=60
 
@@ -114,14 +116,32 @@ install() {
     change --no-best upgrade
 }
 
-# Drivers that Fedora leaves out (ADR-0106), for the graphics cards that Credenza found. The image has those there are now
-# (ADR-0108). For Intel there is one for new and one for old cards, of which the system takes the one that works.
+# Whether only what is signed may drive a card, which a module that was built here is not.
+is_secure() {
+    local said=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
+    # The value is after four bytes that say what kind of variable it is.
+    [ -e "$said" ] && [ "$(od -An -tu1 -j4 -N1 "$said" | tr -d ' ')" = 1 ]
+}
+
+# Drivers that Fedora leaves out (ADR-0106), for the graphics cards that Credenza found. The image has those for Intel and
+# AMD (ADR-0108). For Intel there is one for new and one for old cards, of which the system takes the one that works.
 drivers() {
     local maker packages=()
     for maker in ${1//-/ }; do
         case $maker in
         intel) packages+=(intel-media-driver libva-intel-driver) ;;
         amd) packages+=(mesa-va-drivers-freeworld) ;;
+        nvidia)
+            during=install
+            if is_secure; then fail "Secure Boot would not let the driver of NVIDIA run"; fi
+            if [ "$(df --output=avail -BM "$drive" | tail -1 | tr -dc 0-9)" -lt "$nvidia_takes" ]; then
+                during=space
+                fail "a driver of NVIDIA takes $nvidia_takes MB"
+            fi
+            # Its module is built for one kernel (ADR-0110). Fedora only has what that takes for its newest, so that comes too.
+            packages+=(akmod-nvidia xorg-x11-drv-nvidia-cuda-libs kernel-devel-matched kernel-modules kernel-modules-extra)
+            must_draw=yes
+            ;;
         *) fail "there are no drivers for $maker" ;;
         esac
     done
@@ -145,8 +165,14 @@ change() {
     mount -t sysfs -o ro sysfs "$next/sys"
     mount --bind /dev "$next/dev"
     mount -t tmpfs tmpfs "$next/run"
+    # What builds the module of NVIDIA takes turns there.
+    mkdir "$next/run/akmods"
     mount --bind /var "$next/var"
     follow installing in_next dnf5 -y --cacheonly "$@" || fail "the copy could not be updated"
+    if ! build_nvidia; then
+        during=match
+        fail "there is no driver of NVIDIA for the new kernel"
+    fi
     umount "$next"/{var,run,dev,sys}
     # Nothing in there could ask for their labels. The few that this kernel does not know yet follow at the first start.
     in_next setfiles -F -e /proc /etc/selinux/targeted/contexts/files/file_contexts / || echo "some labels have to wait"
@@ -168,9 +194,26 @@ change() {
 # What Credenza says about what draws, if it runs.
 draws() { cat "/run/user/$(id -u credenza)/credenza-graphics" 2>/dev/null || true; }
 
+# Not empty: the graphics card has to draw after this, whatever did before.
+must_draw=
+
 keep_drew() {
     mkdir -p "${drew%/*}"
-    draws >"$drew"
+    if [ -n "$must_draw" ]; then echo card; else draws; fi >"$drew"
+}
+
+# Builds the module of NVIDIA for the kernel that the copy starts, if it has that driver (ADR-0110).
+build_nvidia() {
+    local kernel version
+    version=$(in_next rpm -q --qf '%{VERSION}' akmod-nvidia) || return 0
+    kernel=$(ls "$next/usr/lib/modules" | sort -V | tail -1)
+    # Packages begin with that too, without saying what came of it, and go on after dnf5.
+    while pgrep -f -- '--from-(akmod-|kernel-)?posttrans' >/dev/null; do sleep 1; done
+    in_next akmods --force --akmod nvidia --kernels "$kernel" || true
+    [ "$(in_next modinfo -k "$kernel" -F version nvidia)" = "$version" ] || {
+        tail -n 40 "$next"/var/cache/akmods/nvidia/*"-for-$kernel.failed.log" >&2 || true
+        return 1
+    }
 }
 
 # Whether the update has taken the driver of the graphics card away. Credenza runs then, but hardly.

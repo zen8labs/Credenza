@@ -66,6 +66,22 @@ fn missing_drivers_are_asked_for_once_they_can_be_had() {
 }
 
 #[test]
+fn the_driver_of_nvidia_says_what_it_is() {
+    let mut app = AppState::new(library());
+    let state = UpdateState::Unknown;
+    app.set_preferences(preferences(true, lacks(Driver::Nvidia), state.clone()));
+    let shown = "Install NVIDIA drivers?\n580 MB · RPM Fusion · proprietary";
+    assert_eq!(question(&app), shown);
+    let both = Drivers {
+        missing: vec![Driver::IntelVideo, Driver::Nvidia],
+        ..lacks(Driver::Nvidia)
+    };
+    let mut app = AppState::new(library());
+    app.set_preferences(preferences(true, both, state));
+    assert!(question(&app).starts_with("Install Intel and NVIDIA drivers?\n590 MB"));
+}
+
+#[test]
 fn drivers_are_not_asked_for_in_the_way_of_something_else() {
     let lacking = || lacks(Driver::AmdVideo);
     let refused = Drivers {

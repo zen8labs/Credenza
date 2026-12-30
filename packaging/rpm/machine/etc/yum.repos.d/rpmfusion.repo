@@ -1,4 +1,4 @@
-# Drivers that Fedora leaves out (ADR-0106, ADR-0108), and nothing else: there are other builds of what Fedora has, such as
+# Drivers that Fedora leaves out (ADR-0106, ADR-0108, ADR-0110), and nothing else: there are other builds of what Fedora has, such as
 # ffmpeg, which dnf would take in its place. The image is made with this file too.
 [rpmfusion-free]
 name=RPM Fusion for Fedora $releasever - Free
@@ -21,7 +21,7 @@ name=RPM Fusion for Fedora $releasever - Nonfree
 metalink=https://mirrors.rpmfusion.org/metalink?repo=nonfree-fedora-$releasever&arch=$basearch
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree
 gpgcheck=1
-includepkgs=intel-media-driver,libva-intel-driver,mesa-va-drivers-freeworld
+includepkgs=intel-media-driver,libva-intel-driver,mesa-va-drivers-freeworld,akmod-nvidia,nvidia-modprobe,nvidia-settings,xorg-x11-drv-nvidia,xorg-x11-drv-nvidia-cuda-libs,xorg-x11-drv-nvidia-kmodsrc,xorg-x11-drv-nvidia-libs
 skip_if_unavailable=1
 
 [rpmfusion-nonfree-updates]
@@ -29,5 +29,5 @@ name=RPM Fusion for Fedora $releasever - Nonfree - Updates
 metalink=https://mirrors.rpmfusion.org/metalink?repo=nonfree-fedora-updates-released-$releasever&arch=$basearch
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree
 gpgcheck=1
-includepkgs=intel-media-driver,libva-intel-driver,mesa-va-drivers-freeworld
+includepkgs=intel-media-driver,libva-intel-driver,mesa-va-drivers-freeworld,akmod-nvidia,nvidia-modprobe,nvidia-settings,xorg-x11-drv-nvidia,xorg-x11-drv-nvidia-cuda-libs,xorg-x11-drv-nvidia-kmodsrc,xorg-x11-drv-nvidia-libs
 skip_if_unavailable=1
