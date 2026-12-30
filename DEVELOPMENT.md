@@ -687,7 +687,7 @@ changed it, and add a new number for a new decision. Numbers are never used agai
     same file, `rpmfusion.repo`.
   - *`libva-intel-media-driver` of Fedora is gone*, as it is the same driver with less in it.
   - *Cost:* the driver of AMD fits one version of Mesa only. While RPM Fusion is behind Fedora, no image can be made, and Mesa waits on all machines, not only on those by AMD.
-  - *Asking and installing stay in the code*, for the driver of NVIDIA (`PLAN_GPU.md`).
+  - *Asking and installing stay in the code*, for the driver of NVIDIA, which is still to be done.
   - *Playing films is as before* (ADR-0101): H.264 by the codec of Cisco, and no H.265.
   - *Tried:* the image in a virtual machine whose card says that it is by AMD: with the driver nobody is asked, and without it Hub offers it and `update-system` installs it. The driver for Intel, with GStreamer
     and all else out of the image, encodes 1080p on a real card (UHD Graphics of 2020). *Not tried:* a recording by Hub on the image with a real card, the older driver for Intel, and any card by AMD.
