@@ -92,6 +92,13 @@ impl Fitted {
         }
     }
 
+    /// What this `frame` of it has of the screen.
+    pub fn area(self, frame: Rectangle<i32, Logical>) -> Rectangle<i32, Logical> {
+        let origin = self.on_screen(frame.loc.to_f64()).to_i32_round();
+        let size = frame.size.to_f64().upscale(self.scale).to_i32_round();
+        Rectangle::new(origin, size)
+    }
+
     /// Where `place` of the screen is in it.
     pub fn within(self, place: Point<f64, Logical>) -> Point<f64, Logical> {
         (place - self.origin).downscale(self.scale)
@@ -196,6 +203,15 @@ mod tests {
     fn some_are_only_made_smaller() {
         assert_eq!(fitted((0, 0, 400, 300), true), (300.0, 200.0, 1.0));
         assert_eq!(fitted((0, 0, 1600, 1200), true), (100.0, 50.0, 0.5));
+    }
+
+    #[test]
+    fn it_has_as_much_of_the_screen_as_is_drawn() {
+        let area = Rectangle::new((100, 50).into(), (800, 600).into());
+        // Without the shadows around it.
+        let frame = Rectangle::new((10, 20).into(), (400, 200).into());
+        let drawn = Fitted::new(frame, area, false).area(frame);
+        assert_eq!(drawn, Rectangle::new((100, 150).into(), (800, 400).into()));
     }
 
     #[test]

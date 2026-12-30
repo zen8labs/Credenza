@@ -18,6 +18,7 @@ mod utilities;
 use NavInput::{Back, Confirm, Down, Left, Right, Search, Up};
 
 use super::*;
+use crate::filter::Filter;
 use crate::player::{Aspect, MOST_RUN_AHEAD, Mode, Shader};
 use crate::query::Group;
 

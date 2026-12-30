@@ -93,10 +93,19 @@ fn folders_are_removed_and_reset() {
 }
 
 #[test]
-fn a_shader_is_chosen_from_files() {
-    let mut pages = pages(preferences());
-    pages.pages.push((Page::RetroArch, 0));
-    let browse = press(&mut pages, &[Confirm]);
+fn a_filter_is_one_of_hub_or_from_files() {
+    let mut pages = pages(Preferences {
+        decorates: true,
+        ..preferences()
+    });
+    open(&mut pages, &["Games"]);
+    let at = labels(&pages)
+        .iter()
+        .position(|row| row == "Filter Not set");
+    let at = at.expect("a row for the filter");
+    let mut browse = press(&mut pages, &vec![Down; at]);
+    assert_eq!(browse, None);
+    browse = press(&mut pages, &[Confirm]);
     assert_eq!(browse, Some(SettingsRequest::Browse(Files::Shaders, None)));
     let shaders = Listing {
         files: vec!["/s/crt.slangp".into()],
@@ -105,22 +114,32 @@ fn a_shader_is_chosen_from_files() {
     pages.set_listing(shaders.clone());
     assert_eq!(
         labels(&pages),
-        ["Not set ✓", "Off ", "Up ", "lcd ", "crt.slangp "]
+        [
+            "Not set ✓",
+            "Off ",
+            "CRT ",
+            "Curved CRT ",
+            "LCD ",
+            "Sharp pixels ",
+            "Up ",
+            "lcd ",
+            "crt.slangp "
+        ]
     );
     let crt = Shader::Preset("/s/crt.slangp".into());
     assert_eq!(
         set_up(&mut pages, &[Down, Confirm]).shader,
         Some(crt.clone())
     );
-    assert_eq!(labels(&pages)[0], "Shader crt");
+    assert_eq!(labels(&pages)[at], "Filter crt");
     let mut gone = pages.preferences.clone();
     gone.gone = gone.players.chosen();
     pages.set_preferences(gone);
-    assert_eq!(labels(&pages)[0], "Shader crt (not installed)");
-    press(&mut pages, &[Confirm, Down]);
+    assert_eq!(labels(&pages)[at], "Filter crt (not installed)");
+    press(&mut pages, &[Confirm, Down, Down]);
     assert_eq!(
         set_up(&mut pages, &[Confirm]).shader,
-        Some(Shader::Off),
+        Some(Shader::Filter(Filter::Crt)),
         "without waiting for the files"
     );
 }

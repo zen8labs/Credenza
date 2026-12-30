@@ -5,9 +5,9 @@ mod named;
 use std::collections::BTreeMap;
 
 use hub_core::{
-    Aspect, Assigned, ComicSettings, GameSettings, KeptItem, Mode, MusicSettings, PageBackground,
-    PageFit, Players, ReadingDirection, ReplayGain, Scope, Shader, VideoSettings, VideoShape,
-    can_be_assigned,
+    Aspect, Assigned, ComicSettings, Filter, GameSettings, KeptItem, Mode, MusicSettings,
+    PageBackground, PageFit, Players, ReadingDirection, ReplayGain, Scope, Shader, VideoSettings,
+    VideoShape, can_be_assigned,
 };
 use hub_traits::{Control, Key};
 use rusqlite::Transaction;
@@ -130,8 +130,10 @@ const EMULATOR: &str = "emulator";
 const BUTTONS: &str = "buttons";
 const KEYS: &str = "keys";
 const CORE: &str = "core";
-/// The path of a preset, or empty for no shader.
+/// The path of a preset of RetroArch. Empty for no filter, before there was [`FILTER`].
 const SHADER: &str = "shader";
+/// One of [`FILTERS`]. Of this and the one before, only one is there.
+const FILTER: &str = "filter";
 const ASPECT: &str = "aspect";
 const MODE: &str = "mode";
 /// What it was called before, with one of [`PLACEMENTS`].
@@ -157,6 +159,7 @@ const BACKGROUND: &str = "background";
 const COMIC_MODE: &str = "comic-mode";
 const MUSIC_MODE: &str = "music-mode";
 const VIDEO_MODE: &str = "video-mode";
+const VIDEO_FILTER: &str = "video-filter";
 
 const REPLAY_GAIN: &str = "replay-gain";
 const GAPLESS: &str = "gapless";
@@ -182,7 +185,7 @@ const AUDIO_DELAY: &str = "audio-delay";
 const SUBTITLE_DELAY: &str = "subtitle-delay";
 
 /// Those for videos.
-const VIDEO_NAMES: [&str; 16] = [
+const VIDEO_NAMES: [&str; 17] = [
     AUDIO_LANGUAGE,
     SUBTITLE_LANGUAGE,
     SUBTITLES,
@@ -199,6 +202,7 @@ const VIDEO_NAMES: [&str; 16] = [
     AUDIO_DELAY,
     SUBTITLE_DELAY,
     VIDEO_MODE,
+    VIDEO_FILTER,
 ];
 
 const SHAPES: [(VideoShape, &str); 4] = [
@@ -368,6 +372,7 @@ fn video_rows(settings: &VideoSettings) -> Vec<(&'static str, String)> {
         audio_delay,
         subtitle_delay,
         mode,
+        filter,
     } = settings;
     let switch = |on: &Option<bool>| on.map(|on| on.to_string());
     let rows = [
@@ -393,6 +398,10 @@ fn video_rows(settings: &VideoSettings) -> Vec<(&'static str, String)> {
             subtitle_delay.map(|delay| delay.to_string()),
         ),
         (VIDEO_MODE, mode.and_then(|mode| name_in(&MODES, mode))),
+        (
+            VIDEO_FILTER,
+            filter.and_then(|filter| name_in(&FILTERS, filter)),
+        ),
     ];
     let set = rows.into_iter();
     set.filter_map(|(name, value)| Some((name, value?)))
@@ -419,6 +428,7 @@ fn set_video(settings: &mut VideoSettings, name: &str, value: &str) -> Option<()
         AUDIO_DELAY => settings.audio_delay = Some(value.parse().ok()?),
         SUBTITLE_DELAY => settings.subtitle_delay = Some(value.parse().ok()?),
         VIDEO_MODE => settings.mode = Some(value_in(&MODES, value)?),
+        VIDEO_FILTER => settings.filter = Some(value_in(&FILTERS, value)?),
         _ => return None,
     }
     Some(())
@@ -427,6 +437,14 @@ fn set_video(settings: &mut VideoSettings, name: &str, value: &str) -> Option<()
 const MODES: [(Mode, &str); 2] = [
     (Mode::Fullscreen, "fullscreen"),
     (Mode::Decorated, "decorated"),
+];
+
+const FILTERS: [(Filter, &str); 5] = [
+    (Filter::Off, "off"),
+    (Filter::Crt, "crt"),
+    (Filter::CurvedCrt, "curved-crt"),
+    (Filter::Lcd, "lcd"),
+    (Filter::Sharp, "sharp"),
 ];
 
 const PLACEMENTS: [(Mode, &str); 3] = [
@@ -463,10 +481,11 @@ fn rows(settings: &GameSettings) -> Vec<(&'static str, String)> {
         fast_forward,
         run_ahead,
     } = settings;
-    let shader = shader.as_ref().map(|shader| match shader {
-        Shader::Off => String::new(),
-        Shader::Preset(path) => path.to_string_lossy().into(),
-    });
+    let (filter, shader) = match shader {
+        Some(Shader::Filter(filter)) => (name_in(&FILTERS, *filter), None),
+        Some(Shader::Preset(path)) => (None, Some(path.to_string_lossy().into())),
+        None => (None, None),
+    };
     let aspect = aspect.and_then(|aspect| name_in(&ASPECTS, aspect));
     let rows = [
         (EMULATOR, emulator.clone()),
@@ -477,6 +496,7 @@ fn rows(settings: &GameSettings) -> Vec<(&'static str, String)> {
         (KEYS, keys.as_ref().map(|all| assigned(all, key_name))),
         (CORE, core.clone()),
         (SHADER, shader),
+        (FILTER, filter),
         (ASPECT, aspect),
         (MODE, mode.and_then(|mode| name_in(&MODES, mode))),
         (INTEGER_SCALE, integer_scale.map(|on| on.to_string())),
@@ -502,8 +522,9 @@ fn set(settings: &mut GameSettings, name: &str, value: &str) -> Option<()> {
         BUTTONS => settings.buttons = Some(assigned_in(value, control_named)?),
         KEYS => settings.keys = Some(assigned_in(value, key_named)?),
         CORE => settings.core = Some(value.into()),
-        SHADER if value.is_empty() => settings.shader = Some(Shader::Off),
+        SHADER if value.is_empty() => settings.shader = Some(Shader::Filter(Filter::Off)),
         SHADER => settings.shader = Some(Shader::Preset(value.into())),
+        FILTER => settings.shader = Some(Shader::Filter(value_in(&FILTERS, value)?)),
         ASPECT => settings.aspect = Some(value_in(&ASPECTS, value)?),
         MODE => settings.mode = Some(value_in(&MODES, value)?),
         PLACEMENT => settings.mode = Some(value_in(&PLACEMENTS, value)?),
@@ -660,7 +681,7 @@ mod tests {
             run_ahead: Some(2),
         };
         let off = GameSettings {
-            shader: Some(Shader::Off),
+            shader: Some(Shader::Filter(Filter::CurvedCrt)),
             ..GameSettings::default()
         };
         let id = ItemId::new(u64::MAX - 1);
@@ -768,6 +789,7 @@ mod tests {
             audio_delay: Some(-100),
             subtitle_delay: Some(2500),
             mode: Some(Mode::Decorated),
+            filter: Some(Filter::Crt),
         };
         let kind = Scope::Kind(ContentKind::Video);
         store.set_videos(std::slice::from_ref(&kind), None, &everything);
@@ -784,6 +806,7 @@ mod tests {
             EMULATOR,
             CORE,
             SHADER,
+            FILTER,
             ASPECT,
             INTEGER_SCALE,
             SMOOTH,

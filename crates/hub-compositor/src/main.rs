@@ -3,7 +3,7 @@
 //! It is a Wayland compositor, itself in a window of the desktop, that is there for as long as Hub is.
 //! Programs hand it their finished frames in the memory of the graphics card, as they would to the
 //! desktop, so nothing is put into them. [`screen`] is what they speak to, [`draw`] puts their windows
-//! where [`region`] says, [`glow`] makes light of them, [`input`] passes on the keyboard and the mouse,
+//! where [`region`] says, [`glow`] makes light of them, [`filter`] shows them as on another screen, [`input`] passes on the keyboard and the mouse,
 //! whose pointer a game can [`lock`], [`displays`] is about where all this shows, and [`capture`] gives
 //! Hub what is on the screen, to be recorded.
 //! It starts nothing, and gamepads are read by the programs from the system and never come by here.
@@ -25,6 +25,7 @@ mod displays;
 mod draw;
 #[cfg(feature = "direct")]
 mod edid;
+mod filter;
 mod glow;
 mod input;
 mod lock;

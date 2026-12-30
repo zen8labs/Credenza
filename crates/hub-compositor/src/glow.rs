@@ -64,8 +64,9 @@ impl Glow {
                 renderer,
                 from,
                 SIZES[to - 1],
-                SIZES[to].into(),
+                Rectangle::from_size(SIZES[to].into()),
                 &self.shrink,
+                Vec::new(),
             );
             draw(renderer, &mut self.steps[to], SIZES[to], &[element])?;
         }
@@ -78,7 +79,16 @@ impl Glow {
         renderer: &GlesRenderer,
         size: Size<i32, Physical>,
     ) -> TextureShaderElement {
-        whole(renderer, &self.steps[2], SIZES[2], size, &self.spread)
+        let screen = Rectangle::from_size(size);
+        let spread = &self.spread;
+        whole(
+            renderer,
+            &self.steps[2],
+            SIZES[2],
+            screen,
+            spread,
+            Vec::new(),
+        )
     }
 }
 
@@ -97,18 +107,20 @@ pub(crate) fn draw<E: RenderElement<GlesRenderer>>(
     Ok(())
 }
 
-/// All of a texture of the size `own`, drawn by `program` as large as `size`.
-fn whole(
+/// All of a texture of the size `own`, drawn all over `area` by `program`, which is told that size and
+/// these `uniforms`.
+pub(crate) fn whole(
     renderer: &GlesRenderer,
     texture: &GlesTexture,
     own: (i32, i32),
-    size: Size<i32, Physical>,
+    area: Rectangle<i32, Physical>,
     program: &GlesTexProgram,
+    mut uniforms: Vec<Uniform<'static>>,
 ) -> TextureShaderElement {
     let element = TextureRenderElement::from_static_texture(
         Id::new(),
         renderer.context_id(),
-        (0.0, 0.0),
+        area.loc.to_f64(),
         texture.clone(),
         1,
         Transform::Normal,
@@ -116,10 +128,10 @@ fn whole(
         Some(Rectangle::from_size(
             (f64::from(own.0), f64::from(own.1)).into(),
         )),
-        Some((size.w, size.h).into()),
+        Some((area.size.w, area.size.h).into()),
         None,
         Kind::Unspecified,
     );
-    let own = Uniform::new("size", (own.0 as f32, own.1 as f32));
-    TextureShaderElement::new(element, program.clone(), vec![own])
+    uniforms.push(Uniform::new("size", (own.0 as f32, own.1 as f32)));
+    TextureShaderElement::new(element, program.clone(), uniforms)
 }

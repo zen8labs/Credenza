@@ -79,7 +79,7 @@ credenza config set key.tmdb < key.txt     # or without "<", to type it
 - **For one console:** settings that begin with `games.` take its name, in small letters and with `-` for spaces, as in `games.playstation-2.scale`. A console also has `emulator` (`retroarch` or an installed emulator) and `widescreen`.
 - **Keys of services** are read from standard input, and never shown or exported.
 
-These can only be changed in Credenza: settings of single games and collections, gamepad buttons and dead zones, cores and shaders, the shelves on Home, and the colors and layout of themes.
+These can only be changed in Credenza: settings of single games and collections, gamepad buttons and dead zones, cores and shaders of RetroArch, the shelves on Home, and the colors and layout of themes.
 
 ## All settings
 
@@ -115,6 +115,7 @@ These can only be changed in Credenza: settings of single games and collections,
 | `games.antialiasing` | `0`, `2`, `4` |
 | `games.aspect` | `core`, `4:3`, `16:9`, `square-pixels`, `stretched` |
 | `games.mode` | `fullscreen`, `decorated` |
+| `games.filter` | `off`, `crt`, `curved-crt`, `lcd`, `sharp` |
 | `games.integer-scale`, `.smooth`, `.resume`, `.rewind` | `on`, `off` |
 | `games.fast-forward` | `2`, `3`, `4`, `6`, `8`, `10` |
 | `games.run-ahead` | `0` to `4` |
@@ -123,6 +124,7 @@ These can only be changed in Credenza: settings of single games and collections,
 | `video.subtitle-size` | `50` to `200`, in the steps of the interface |
 | `video.shape` | `file`, `4:3`, `16:9`, `2.35:1` |
 | `video.mode` | `fullscreen`, `decorated` |
+| `video.filter` | `off`, `crt`, `curved-crt` |
 | `music.replay-gain` | `off`, `track`, `album` |
 | `music.gapless` | `on`, `off` |
 | `music.mode` | `fullscreen`, `decorated` |

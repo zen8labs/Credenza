@@ -9,7 +9,7 @@ use smithay::backend::renderer::element::render_elements;
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
-use smithay::backend::renderer::element::utils::RescaleRenderElement;
+use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRenderElement};
 use smithay::backend::renderer::element::{Kind, RenderElementStates};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::renderer::gles::element::TextureShaderElement;
@@ -22,7 +22,7 @@ use smithay::desktop::utils::{
 use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::Rectangle;
+use smithay::utils::{Logical, Physical, Point, Rectangle, Scale};
 use smithay::wayland::compositor::CompositorHandler;
 use smithay::wayland::fifo::FifoBarrierCachedState;
 use smithay::wayland::presentation::Refresh;
@@ -30,6 +30,7 @@ use smithay::wayland::presentation::Refresh;
 use hub_pipe::compositor::Layer;
 
 use crate::backend::Shown;
+use crate::filter::Filters;
 use crate::glow::Glow;
 use crate::region::Fitted;
 use crate::screen::{Screen, frame_of};
@@ -39,23 +40,33 @@ type Window = RescaleRenderElement<WaylandSurfaceRenderElement<GlesRenderer>>;
 render_elements! {
     Element<=GlesRenderer>;
     Window=Window,
-    Glow=TextureShaderElement,
+    Shader=TextureShaderElement,
     Arrow=MemoryRenderBufferRenderElement<GlesRenderer>,
 }
 
-/// What there is to draw of a `surface`, which is `at` this place.
+/// What there is to draw of a `surface` that begins at `origin`, and is `scale` times as large as it is.
 fn elements_of(
     renderer: &mut GlesRenderer,
     surface: &WlSurface,
-    at: Fitted,
+    origin: Point<f64, Logical>,
+    scale: f64,
     kind: Kind,
 ) -> Vec<Window> {
     // A pixel is a pixel, but for the scale.
-    let place = at.origin.to_i32_round().to_physical(1);
-    let elements: Vec<WaylandSurfaceRenderElement<_>> =
-        render_elements_from_surface_tree(renderer, surface, place, 1.0, 1.0, kind);
-    let scaled = |element| Window::from_element(element, place, at.scale);
+    let place = origin.to_i32_round().to_physical(1);
+    let elements = surfaces_of(renderer, surface, place, kind);
+    let scaled = |element| Window::from_element(element, place, scale);
     elements.into_iter().map(scaled).collect()
+}
+
+/// What there is to draw of a `surface` that begins at `place`, as large as it is.
+fn surfaces_of(
+    renderer: &mut GlesRenderer,
+    surface: &WlSurface,
+    place: Point<i32, Physical>,
+    kind: Kind,
+) -> Vec<WaylandSurfaceRenderElement<GlesRenderer>> {
+    render_elements_from_surface_tree(renderer, surface, place, 1.0, 1.0, kind)
 }
 
 impl Screen {
@@ -94,14 +105,20 @@ impl Screen {
         }
         let size = self.backend.size();
         let draws_pointer = self.backend.draws_pointer();
+        let filtered = self.filtered_window().cloned();
+        let mut filtered = filtered.and_then(|window| Some((self.filter(&window)?, window)));
         let renderer = self.backend.renderer();
-        let elements = surfaces.iter().flat_map(|(surface, at, kind)| {
-            let elements = elements_of(renderer, surface, *at, *kind);
-            elements.into_iter().map(Element::Window)
-        });
-        let mut elements: Vec<Element> = elements.collect();
+        let mut elements: Vec<Element> = Vec::new();
+        for (surface, at, kind) in &surfaces {
+            if let Some((element, _)) = filtered.take_if(|(_, window)| window == surface) {
+                elements.push(Element::Shader(element));
+                continue;
+            }
+            let drawn = elements_of(renderer, surface, at.origin, at.scale, *kind);
+            elements.extend(drawn.into_iter().map(Element::Window));
+        }
         if let Some(Some(glow)) = self.glow.as_ref().filter(|_| glows) {
-            elements.push(Element::Glow(glow.element(renderer, size)));
+            elements.push(Element::Shader(glow.element(renderer, size)));
         }
         if let Some(at) = self.pointer.arrow_at().filter(|_| !draws_pointer) {
             match self.arrow.element(renderer, at, size.h) {
@@ -142,6 +159,39 @@ impl Screen {
         }
     }
 
+    /// What there is to draw of this `window` as it is to look, or nothing if it is to be drawn as it is.
+    fn filter(&mut self, window: &WlSurface) -> Option<TextureShaderElement> {
+        let look = self.look?;
+        let (_, at) = self.shown().find(|(shown, _)| *shown == window)?;
+        let frame = look.picture(frame_of(window)?);
+        let area = at.area(frame).to_physical(1);
+        let renderer = self.backend.renderer();
+        // It has another shape in the pixels of the console, which were not all square.
+        let elements = |renderer: &mut GlesRenderer, (width, height): (i32, i32)| {
+            let along = |to: i32, own: i32| f64::from(to) / f64::from(own.max(1));
+            let scale = Scale::from((along(width, frame.size.w), along(height, frame.size.h)));
+            // First without what is beside it. That would seldom end between two pixels of the console.
+            let place = Point::default() - frame.loc.to_physical(1);
+            let whole = Rectangle::from_size(frame.size.to_physical(1));
+            surfaces_of(renderer, window, place, Kind::Unspecified)
+                .into_iter()
+                .filter_map(|element| CropRenderElement::from_element(element, 1.0, whole))
+                .map(|element| RescaleRenderElement::from_element(element, (0, 0).into(), scale))
+                .collect::<Vec<_>>()
+        };
+        let filters = match &mut self.filters {
+            Some(filters) => Ok(filters),
+            none => Filters::new(renderer).map(|filters| none.insert(filters)),
+        };
+        let shown = filters.and_then(|filters| filters.show(renderer, look, area, elements));
+        shown.unwrap_or_else(|error| {
+            tracing::warn!("there is no filter: {error:#}");
+            // It would not be there for the next frame either.
+            self.look = None;
+            None
+        })
+    }
+
     /// Has the glow take in what the player shows now.
     fn shine(&mut self) {
         let Some(window) = self.played_window().cloned() else {
@@ -160,7 +210,7 @@ impl Screen {
         let size = Glow::size();
         let whole = Rectangle::from_size((size.w, size.h).into());
         let at = Fitted::new(frame, whole, false);
-        let elements = elements_of(renderer, &window, at, Kind::Unspecified);
+        let elements = elements_of(renderer, &window, at.origin, at.scale, Kind::Unspecified);
         if let Err(error) = glow.take(renderer, &elements) {
             tracing::warn!("nothing glows: {error:#}");
         }

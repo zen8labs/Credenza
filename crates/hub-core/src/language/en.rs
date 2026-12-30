@@ -21,6 +21,7 @@ use crate::conditions::Status;
 use crate::drivers::Driver;
 use crate::drives::DriveNotice;
 use crate::edits::Field;
+use crate::filter::Filter;
 use crate::hardware::{PartKind, PartState};
 use crate::input::Vibration;
 use crate::layout::ViewType;
@@ -533,7 +534,14 @@ pub(super) const TEXTS: Texts = Texts {
     player: PlayerTexts {
         player: "Player",
         core: "Core",
-        shader: "Shader",
+        filter: "Filter",
+        filter_name: |filter| match filter {
+            Filter::Off => "Off",
+            Filter::Crt => "CRT",
+            Filter::CurvedCrt => "Curved CRT",
+            Filter::Lcd => "LCD",
+            Filter::Sharp => "Sharp pixels",
+        },
         aspect_ratio: "Aspect ratio",
         aspect: |aspect| match aspect {
             Aspect::Core => "As the core says",

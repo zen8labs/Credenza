@@ -10,7 +10,7 @@ use std::rc::Rc;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
-use hub_core::{ContentKind, Mode};
+use hub_core::{ContentKind, Filter, Mode};
 use hub_display::window::front;
 use hub_display::window::overlay::{Choice, Overlay, Shown, Track};
 use hub_players::comic;
@@ -182,10 +182,18 @@ impl Handoff {
             };
             (choice, (texts.player.mode_name)(mode))
         });
+        let filter = self.filter().map(|filter| {
+            let name = match filter {
+                Filter::Off => texts.player.filter,
+                filter => (texts.player.filter_name)(filter),
+            };
+            (Choice::Filter, name)
+        });
         let browser = has_browser.then_some((Choice::Browser, texts.overlay.browser));
         let choices = [
             Some((Choice::Continue, texts.overlay.go_on)),
             mode,
+            filter,
             browser,
             Some((Choice::Leave, texts.overlay.leave)),
         ];
@@ -251,6 +259,8 @@ impl Handoff {
                 // It draws nothing of another size while it is held.
                 self.close_overlay();
             }
+            // The overlay stays, so that it can be compared with others. It says which one it is by itself.
+            Choice::Filter => self.change_filter(),
             Choice::Leave => {
                 if let Some(playing) = &*self.playing.borrow() {
                     self.end(playing);

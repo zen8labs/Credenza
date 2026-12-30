@@ -68,6 +68,20 @@ pub struct Display {
     pub other_card: bool,
 }
 
+/// How what is played is to look.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum Filter {
+    /// As on a tube, with its lines and its mask.
+    Crt,
+    /// The same behind glass that bends.
+    CurvedCrt,
+    /// As on the screen of a handheld, with a gap between its pixels.
+    Lcd,
+    /// With pixels that are all as large as each other, and have straight edges.
+    Sharp,
+}
+
 /// What Hub asks the compositor for.
 #[derive(Clone, PartialEq, Serialize, Deserialize, Debug)]
 #[serde(tag = "method", content = "params", rename_all = "kebab-case")]
@@ -88,6 +102,18 @@ pub enum Asked {
         part: Option<[f32; 4]>,
         #[serde(default)]
         glow: bool,
+    },
+    /// The player is to look so, until the next one plays. Its picture has this shape, how wide for how
+    /// high, and is as large as it can be in the middle of its window, or fills that. The console had this
+    /// many pixels, as far as that is known: without, there is no [`Filter::Lcd`] and no [`Filter::Sharp`].
+    Filter {
+        filter: Option<Filter>,
+        #[serde(default)]
+        shape: Option<(u16, u16)>,
+        #[serde(default)]
+        columns: Option<u16>,
+        #[serde(default)]
+        lines: Option<u16>,
     },
     /// The window is to fill the screen of the desktop, or not.
     Fullscreen { on: bool },

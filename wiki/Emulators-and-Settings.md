@@ -2,6 +2,7 @@ Credenza comes with its own RetroArch and 28 cores, already configured. It is se
 
 - [Choosing what plays a game](#choosing-what-plays-a-game)
 - [Game settings](#game-settings)
+- [Filters](#filters)
 - [Saves and save states](#saves-and-save-states)
 - [Installed emulators](#installed-emulators)
 - [Adding an emulator](#adding-an-emulator)
@@ -24,7 +25,7 @@ Settings for all games are in **Settings › Games › Emulators › RetroArch**
 | Setting | |
 |---|---|
 | Display | [Full screen or decorated](Decorated-Mode-and-Overlay). For all games, it is in **Settings › Games** |
-| Shader | A RetroArch shader preset, such as a CRT or handheld filter |
+| Filter | Make the picture look like an old television or a handheld, see [Filters](#filters). For all games, it is in **Settings › Games** |
 | Aspect ratio | As the core says, 4:3, 16:9, square pixels or stretched |
 | Integer scaling | Scale by whole numbers only, for even pixels |
 | Smoothing | Blur the edges of pixels |
@@ -42,6 +43,22 @@ Settings for all games are in **Settings › Games › Emulators › RetroArch**
 > If a 3D game is slow, set **3D resolution** to 1× first.
 
 RetroArch's own menu is not available. Everything Credenza offers is in the settings above, and `retroarch.cfg` is written anew for each start.
+
+## Filters
+
+They work with every emulator and with PC games. CRT and Curved CRT are also there for [videos](Video#settings).
+
+| Filter | |
+|---|---|
+| CRT | The lines and the color stripes of a tube television |
+| Curved CRT | The same, behind curved glass |
+| LCD | The pixel grid of a handheld |
+| Sharp pixels | All pixels have the same size and clean edges, on any screen |
+
+- **Trying them out:** open the [overlay](Decorated-Mode-and-Overlay#overlay) in a game and press **Filter** until you like what you see. It is remembered for that game.
+- **LCD** and **Sharp pixels** are for handhelds and for consoles whose games all have the same resolution, such as NES, SNES, Master System and Genesis. If such a console game was started without a filter, the overlay has them from the next start on.
+- **Presets of RetroArch:** below these filters, the list has the shader presets that come with RetroArch. They only work in RetroArch, need a restart of the game, and take the place of the filters above.
+- **Integer scaling** and **Smoothing** do nothing while a filter is on.
 
 ## Saves and save states
 

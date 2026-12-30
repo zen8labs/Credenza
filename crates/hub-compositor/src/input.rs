@@ -263,8 +263,9 @@ impl Screen {
         let Some(pointer) = self.seat.get_pointer() else {
             return;
         };
-        let under = self.under(place);
         self.pointer.place = place;
+        let place = self.through_glass(place);
+        let under = self.under(place);
         // While a button is held, all belongs to the window where it was pressed.
         if let Some((.., at)) = &under
             && !pointer.is_grabbed()
@@ -290,7 +291,7 @@ impl Screen {
             return;
         }
         let place = self.pointer.place;
-        let under = self.under(place);
+        let under = self.under(self.through_glass(place));
         let is_same = match &under {
             Some((surface, _, at)) => {
                 pointer.current_focus().as_ref() == Some(surface) && self.pointer.at == *at
@@ -316,6 +317,18 @@ impl Screen {
         };
         pointer.relative_motion(self, None, &event);
         pointer.frame(self);
+    }
+
+    /// Where what is seen at `place` of the screen would be, if the player was not behind glass that bends.
+    fn through_glass(&self, place: Point<f64, Logical>) -> Point<f64, Logical> {
+        let front = self.shown().next();
+        let window = front.filter(|(window, _)| self.filtered_window() == Some(*window));
+        let seen = window.and_then(|(window, at)| {
+            let look = self.look?;
+            let area = at.area(look.picture(frame_of(window)?)).to_f64();
+            Some(look.under(area, place))
+        });
+        seen.unwrap_or(place)
     }
 
     /// What is at `place`, where that begins in the pixels of its window, and how that is drawn.

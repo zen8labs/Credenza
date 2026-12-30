@@ -5,7 +5,7 @@ use std::cell::{Cell, Ref, RefCell};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use hub_core::Mode;
+use hub_core::{Filter, Mode};
 use hub_display::window::decor;
 use hub_display::window::overlay::{Choice, Shown};
 use hub_players::compositor::{self, Layer, Part, Said};
@@ -21,6 +21,8 @@ use crate::surround::{self, Asked, Press};
 /// How something is shown.
 pub struct Frame {
     pub mode: Mode,
+    /// The filter its picture is seen through. Nothing if there can be none, as it has one of its own.
+    pub filter: Option<Filter>,
     /// What it is, unless there is nothing to show around it.
     pub played: Option<Played>,
 }
@@ -30,6 +32,7 @@ impl Frame {
     pub fn whole() -> Self {
         Self {
             mode: Mode::Fullscreen,
+            filter: None,
             played: None,
         }
     }
@@ -44,6 +47,7 @@ pub(super) struct Framed {
     /// How to have the desktop show it instead, if that is worth trying.
     plain: Option<LaunchPlan>,
     pub(super) mode: Mode,
+    pub(super) filter: Option<Filter>,
     pub(super) played: Option<Played>,
     started: Instant,
     /// When it was seen first.
@@ -59,7 +63,11 @@ pub(super) fn frame(title: &str, plan: LaunchPlan, frame: Option<Frame>) -> (Lau
     // Without a desktop nobody turns the screen off.
     let has_desktop = !own_screen::is_all_there_is();
     let awake = (frame.is_some() && has_desktop).then(|| Awake::keep(title));
-    let Frame { mode, played } = frame.unwrap_or_else(Frame::whole);
+    let Frame {
+        mode,
+        filter,
+        played,
+    } = frame.unwrap_or_else(Frame::whole);
     let plan = match played {
         // It can get another mode while it plays.
         Some(Played::Video(_)) => compositor::may_glow(plan),
@@ -68,6 +76,7 @@ pub(super) fn frame(title: &str, plan: LaunchPlan, frame: Option<Frame>) -> (Lau
     let framed = Framed {
         plain,
         mode,
+        filter,
         played,
         started: Instant::now(),
         since: None,
@@ -80,6 +89,12 @@ impl Framed {
     /// Which part of the screen it has now, if not all of it.
     pub(super) fn part(&self) -> Option<Part> {
         self.played.as_ref()?.part(self.mode)
+    }
+
+    /// What has the compositor show it through its filter, if there can be one.
+    pub(super) fn filtered(&self) -> Option<String> {
+        let source = self.played.as_ref()?.source();
+        compositor::filter(self.filter?, source)
     }
 
     /// Takes in that it ended as `report` says. Returns how to start it for the desktop, if it seems
@@ -264,6 +279,7 @@ mod tests {
         Framed {
             plain,
             mode: Mode::Fullscreen,
+            filter: None,
             played: None,
             started: Instant::now(),
             since: is_shown.then(Instant::now),

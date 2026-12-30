@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use hub_core::decor::Area;
-use hub_core::{Display, DisplayChoice, DisplayMode, KeyLayout, MouseStyle};
+use hub_core::{Display, DisplayChoice, DisplayMode, Filter, KeyLayout, MouseStyle, Source};
 use hub_traits::LaunchPlan;
 
 use hub_pipe::compositor::{self as pipe, Asked};
@@ -109,6 +109,28 @@ pub fn region(part: Option<Part>) -> Option<String> {
     hub_pipe::line(&Asked::Region {
         part: part.map(|part| part.area.fractions()),
         glow: part.is_some_and(|part| part.glow),
+    })
+}
+
+/// The line that has the player look as this `filter` says, which shows something from this `source`.
+pub fn filter(filter: Filter, source: Source) -> Option<String> {
+    let filter = match filter {
+        Filter::Off => None,
+        Filter::Crt => Some(pipe::Filter::Crt),
+        Filter::CurvedCrt => Some(pipe::Filter::CurvedCrt),
+        Filter::Lcd => Some(pipe::Filter::Lcd),
+        Filter::Sharp => Some(pipe::Filter::Sharp),
+    };
+    let Source {
+        shape,
+        columns,
+        lines,
+    } = source;
+    hub_pipe::line(&Asked::Filter {
+        filter,
+        shape,
+        columns,
+        lines,
     })
 }
 

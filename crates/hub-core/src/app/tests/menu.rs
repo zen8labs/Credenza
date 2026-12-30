@@ -636,7 +636,7 @@ fn a_console_and_a_game_are_set_up_in_their_menus() {
     press(&mut app, &[Right, Right, Menu, Confirm]);
     assert_eq!(
         labels(&app)[..2],
-        ["Core: Not set · Snes9x", "Shader: Not set"]
+        ["Core: Not set · Snes9x", "Filter: Not set"]
     );
     let scales = |app: &AppState| labels(app)[5].starts_with("3D resolution");
     assert!(!scales(&app), "this core cannot");
@@ -873,7 +873,7 @@ fn a_game_for_the_pc_has_nothing_of_retroarch() {
     // It plays itself, so there is only where on the screen.
     assert!(has_player(&app));
     press(&mut app, &[Confirm]);
-    assert_eq!(labels(&app), ["Display"]);
+    assert_eq!(labels(&app), ["Display", "Filter"]);
     press(&mut app, &[Back]);
 
     preferences.emulators = vec![Emulator {
@@ -886,7 +886,7 @@ fn a_game_for_the_pc_has_nothing_of_retroarch() {
     }];
     app.set_preferences(preferences);
     press(&mut app, &[Confirm]);
-    assert_eq!(labels(&app), ["Emulator", "Display"]);
+    assert_eq!(labels(&app), ["Emulator", "Display", "Filter"]);
     press(&mut app, &[Confirm]);
     assert_eq!(labels(&app), ["Not set", "Wine"]);
 

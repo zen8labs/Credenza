@@ -10,11 +10,11 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use hub_core::{
     Adding, AppState, Aspect, BiosQuestion, BiosStage, Bluetooth, Candidate, Capture,
-    CollectionChange, ComicSettings, ContentKind, Displays, Drive, Edits, Flow, GameSettings,
-    Group, Hidden, Hub, Installed, ItemDetails, ItemId, KeptItem, Lack, Layout, Library,
-    LibraryItem, Listing, Looking, Matches, Member, Metadata, Mode, MusicSettings, Network,
-    NowPlaying, Own, Preferences, Question, RETROARCH, Reached, Scope, SettingsRequest, System,
-    SystemUpdate, Tab, Target, VideoSettings, decor,
+    CollectionChange, ComicSettings, ContentKind, Displays, Drive, Edits, Filter, Flow,
+    GameSettings, Group, Hidden, Hub, Installed, ItemDetails, ItemId, KeptItem, Lack, Layout,
+    Library, LibraryItem, Listing, Looking, Matches, Member, Metadata, Mode, MusicSettings,
+    Network, NowPlaying, Own, Preferences, Question, RETROARCH, Reached, Scope, SettingsRequest,
+    Shader, Source, System, SystemUpdate, Tab, Target, VideoSettings, decor,
 };
 use hub_display::window::decor::Video as VideoDecor;
 use hub_display::window::front::screen_size;
@@ -709,9 +709,10 @@ impl Session {
             return None;
         }
         if item.kind() == ContentKind::Video {
-            let mode = state.video_mode(item, &self.storage.players.borrow());
+            let players = self.storage.players.borrow();
             return Some(Frame {
-                mode,
+                mode: state.video_mode(item, &players),
+                filter: Some(state.video_filter(item, &players)),
                 played: Some(Played::Video(PlayedVideo {
                     id: item.id,
                     area: decor::area_of_video(state.episodes_around(item.id).0.len() > 1),
@@ -724,16 +725,23 @@ impl Session {
         let (settings, _) = players.for_game(item, |chosen| retroarch.has(chosen));
         let aspect = match settings.widescreen {
             Some(true) => Aspect::Wide,
-            _ => settings.aspect.unwrap_or(Aspect::Core),
+            _ => settings.aspect_on(system),
         };
+        let source = Source::of(system, aspect);
+        let other = settings.emulator.as_ref().filter(|id| *id != RETROARCH);
+        let is_in_retroarch = other.is_none() && system != System::Pc;
+        let has_own = matches!(settings.shader, Some(Shader::Preset(_))) && is_in_retroarch;
         Some(Frame {
             mode: settings.mode.unwrap_or_default(),
+            // Two at once would spoil each other.
+            filter: (!has_own).then(|| source.seen_through(settings.filter())),
             played: Some(Played::Game(PlayedGame {
                 id: item.id,
                 title: item.title.clone(),
                 system,
                 cover: item.metadata.cover.clone(),
                 area: decor::area(system, aspect),
+                source,
                 buttons: settings.buttons.unwrap_or_default(),
             })),
         })
@@ -788,6 +796,36 @@ impl Session {
         let comic = hub.state().library().get(id);
         let mode = comic.and_then(|comic| hub.state().comic_settings(comic, &players).0.mode);
         mode.unwrap_or_default()
+    }
+
+    /// Has the item of this `kind` with this `id` seen through this `filter` from now on.
+    pub fn set_filter(&self, (kind, id): (ContentKind, ItemId), filter: Filter) {
+        let scope = Scope::Item(id);
+        let store = &self.storage.store;
+        let mut players = self.storage.players.borrow_mut();
+        let kept = self.kept(id);
+        match kind {
+            ContentKind::Video => {
+                let settings = VideoSettings {
+                    filter: Some(filter),
+                    ..players.videos(&scope)
+                };
+                store.set_videos(std::slice::from_ref(&scope), kept, &settings);
+                players.set_videos(scope, settings);
+            }
+            ContentKind::Game => {
+                let settings = GameSettings {
+                    shader: Some(Shader::Filter(filter)),
+                    ..players.games(&scope)
+                };
+                match store.set_games(&scope, kept, &settings) {
+                    Ok(()) => players.set_games(scope, settings),
+                    Err(error) => tracing::error!(%error, "the filter is not kept"),
+                }
+            }
+            // They draw what is around them in the same window.
+            ContentKind::Comic | ContentKind::Music => {}
+        }
     }
 
     /// Has the item of this `kind` with this `id` shown in this `mode` from now on.

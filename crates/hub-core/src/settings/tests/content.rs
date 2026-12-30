@@ -47,7 +47,6 @@ fn games_are_set_up_on_the_page_of_retroarch() {
     assert_eq!(
         labels(&pages),
         [
-            "Shader Not set",
             "Aspect ratio Not set",
             "Integer scaling Not set",
             "Smoothing Not set",
@@ -60,7 +59,6 @@ fn games_are_set_up_on_the_page_of_retroarch() {
             "Update ",
         ]
     );
-    press(&mut pages, &[Down]);
     let aspect = set_up(&mut pages, &[Confirm, Down, Confirm]).aspect;
     assert_eq!(aspect, Some(Aspect::Core));
     let scaled = set_up(&mut pages, &[Down, Confirm, Down, Confirm]);
@@ -69,8 +67,8 @@ fn games_are_set_up_on_the_page_of_retroarch() {
     assert_eq!(labels(&pages), ["Not set ", "On ✓", "Off "]);
     let scaled = set_up(&mut pages, &[Down, Confirm]);
     assert_eq!(scaled.integer_scale, Some(false));
-    assert_eq!(pages.view().focused, 2, "focus stays");
-    assert_eq!(labels(&pages)[2], "Integer scaling Off");
+    assert_eq!(pages.view().focused, 1, "focus stays");
+    assert_eq!(labels(&pages)[1], "Integer scaling Off");
     let scaled = set_up(&mut pages, &[Confirm, Up, Up, Confirm]);
     assert_eq!(scaled.integer_scale, None);
     let lag = set_up(&mut pages, &[Down, Down, Confirm, Down, Confirm]);
@@ -122,7 +120,7 @@ fn what_a_theme_lets_users_change_has_a_control_of_its_kind() {
     let rows = labels(&pages);
     assert_eq!(
         rows,
-        ["Theme DEFAULT", "Emulators ", "PC games "],
+        ["Theme DEFAULT", "Emulators ", "Filter Not set", "PC games "],
         "nothing to change"
     );
 

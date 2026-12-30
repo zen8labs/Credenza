@@ -39,6 +39,7 @@ use crate::collections::{CollectionChange, Collections, Member};
 use crate::conditions::Choices;
 use crate::edits::{Edits, Layers, Target};
 use crate::favorites::Favorites;
+use crate::filter::Filter;
 use crate::hidden::Hidden;
 use crate::language::Texts;
 use crate::layout::{Layout, ViewType};
@@ -730,6 +731,11 @@ impl AppState {
     /// What is set for `video` in the settings of `players` by more than all videos.
     pub fn video_settings(&self, video: &LibraryItem, players: &Players) -> VideoSettings {
         players.for_video(&scopes_of(video, &self.names))
+    }
+
+    /// The filter that the settings of `players` have for `video`.
+    pub fn video_filter(&self, video: &LibraryItem, players: &Players) -> Filter {
+        players.filter_of_video(&scopes_of(video, &self.names))
     }
 
     /// The mode that the settings of `players` have for `video`.

@@ -19,6 +19,7 @@ use crate::conditions::Status;
 use crate::drivers::Driver;
 use crate::drives::DriveNotice;
 use crate::edits::Field;
+use crate::filter::Filter;
 use crate::hardware::{PartKind, PartState};
 use crate::input::Vibration;
 use crate::layout::ViewType;
@@ -473,7 +474,9 @@ pub struct OverlayTexts {
 pub struct PlayerTexts {
     pub player: &'static str,
     pub core: &'static str,
-    pub shader: &'static str,
+    /// What is done to the picture.
+    pub filter: &'static str,
+    pub filter_name: fn(Filter) -> &'static str,
     pub aspect_ratio: &'static str,
     pub aspect: fn(Aspect) -> &'static str,
     /// How much of the screen something has.

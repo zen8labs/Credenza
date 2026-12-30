@@ -26,6 +26,7 @@ A launcher that hands over to another process may end before the game does. Cred
 ## Playing
 
 - [Decorated mode](Decorated-Mode-and-Overlay) shows the title below the game.
+- [Filters](Emulators-and-Settings#filters) make it look like it runs on a tube television.
 - While the overlay is open, the game is paused. Online games can lose their connection.
 - Quit with **Select + Start**, pressed twice, or from the overlay.
 - A game that only supports X11 is shown by the desktop, [without the overlay and captures](Troubleshooting#a-pc-game-or-emulator-opens-in-a-window-of-the-desktop).

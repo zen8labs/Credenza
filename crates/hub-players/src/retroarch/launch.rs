@@ -11,7 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
-use hub_core::{Aspect, GameSettings, Graphics, Picture, Shader, System, Vibration};
+use hub_core::{Aspect, Filter, GameSettings, Graphics, Picture, Shader, System, Vibration};
 use hub_traits::LaunchPlan;
 
 use super::controls;
@@ -370,16 +370,18 @@ fn lines(
 ) -> Vec<(&'static str, String)> {
     // What is drawn for a wide screen is squeezed in any other shape.
     let wide = picture.wide.then_some(Aspect::Wide);
-    let aspect = aspect_index(wide.or(settings.aspect).unwrap_or(Aspect::Core));
+    let aspect = aspect_index(wide.unwrap_or_else(|| settings.aspect_on(system)));
+    // It enlarges the picture itself, from pixels with straight edges.
+    let is_filtered = settings.filter() != Filter::Off;
+    let enlarges = |on: Option<bool>| (on.unwrap_or(false) && !is_filtered).to_string();
     let resume = settings.resume.unwrap_or(true);
     let rewind = settings.rewind.unwrap_or(system.rewinds());
     let fast = settings.fast_forward.unwrap_or(4);
     let frames = settings.run_ahead.unwrap_or(0);
-    let on = |on: Option<bool>| on.unwrap_or(false).to_string();
     vec![
         ("aspect_ratio_index", aspect.to_string()),
-        ("video_scale_integer", on(settings.integer_scale)),
-        ("video_smooth", on(settings.smooth)),
+        ("video_scale_integer", enlarges(settings.integer_scale)),
+        ("video_smooth", enlarges(settings.smooth)),
         ("savestate_auto_save", resume.to_string()),
         ("savestate_auto_load", (resume && !anew).to_string()),
         ("rewind_enable", rewind.to_string()),
@@ -567,6 +569,24 @@ mod tests {
         ] {
             assert_eq!(config::value(settings(&plan), key), Some(value), "{key}");
         }
+    }
+
+    #[test]
+    fn a_filter_of_hub_gets_a_picture_it_can_count_the_pixels_of() {
+        let filtered = |filter| {
+            let options = GameSettings {
+                shader: Some(Shader::Filter(filter)),
+                integer_scale: Some(true),
+                smooth: Some(true),
+                ..GameSettings::default()
+            };
+            let plan = plan_with(System::Nes, "/a.nes", &options, &Gamepads::default()).unwrap();
+            assert!(!plan.args_slice().contains(&"--set-shader".into()));
+            let value = |key| config::value(settings(&plan), key).unwrap().to_string();
+            ["aspect_ratio_index", "video_scale_integer", "video_smooth"].map(value)
+        };
+        assert_eq!(filtered(Filter::Off), ["22", "true", "true"]);
+        assert_eq!(filtered(Filter::Crt), ["0", "false", "false"]);
     }
 
     #[test]

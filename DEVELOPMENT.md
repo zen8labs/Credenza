@@ -436,7 +436,7 @@ changed it, and add a new number for a new decision. Numbers are never used agai
     Bars that an emulator draws beside a picture in 4:3 are in its frame, and stay.
   - *The mouse is held* for a program that asks for it, as shooters do, until something of Hub or of the desktop is in front (`lock.rs`). Smithay's window only says
     where the pointer is, so how far the mouse moved is heard from the desktop by the same connection (`mouse.rs`).
-  - *Not there:* X11; filters of its own; variable refresh rates and HDR.
+  - *Not there:* X11; variable refresh rates and HDR. Filters came with ADR-0109.
 - **0089 — The `hub-compositor` shows programs of the system too**: games for the PC, emulators that the user added, and any emulator that is opened by itself.
   None of them has a title bar any more, as the compositor draws none and asks programs to draw none. It replaces gamescope, an unofficial build of 43 MB
   that knew nothing of places on the screen and pictures. *How:* they run outside of the sandbox of a Flatpak, where the compositor cannot, as it needs the libraries in there.
@@ -480,6 +480,21 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   - *Cost:* videos have no HDR any more, on the full screen either. Programs that only know X11 are still shown by the desktop: without
     the overlay, and not in a recording. `credenza` cannot bring a Hub that runs to the front. Input methods of the desktop, and its clipboard, do not reach what is
     inside, which counts for searching and the browser. The layout of the keyboard is set in Hub (ADR-0093).
+- **0109 — The `hub-compositor` has filters for games and videos**: `crt`, `curved-crt`, `lcd` and `sharp` (`filter.rs`), one setting for whatever plays. *Why there:* only RetroArch had any, and the
+  compositor has the finished frames of all players. They are ours: presets of slang or ReShade would be a lot more to choose from, but take a compiler and each has a license of its own.
+  - *The pixels of the console are found again.* Emulators hand over an enlarged picture, so it is drawn into a texture with as many pixels as the console had (`System::pixels`), and the filter
+    works on that. Where nobody knows the number, a tube has as many lines as can be seen, 270 at most, and there is no `lcd` or `sharp`.
+    A line that gets less than 3 pixels of the screen is not drawn as one: then only the mask is left, as for 480 lines on 1080.
+  - *Hub says which shape the picture has*, so that what is black beside it is no part of the tube. The player keeps its part of the screen: a game that is held under the overlay would not draw for another one.
+  - *One choice for games* (`Shader` in `hub-core`): a filter of Hub, or a preset of RetroArch. So there are never two at once. With a filter, RetroArch shows a console for the television in 4:3, without
+    smoothing and whole numbers, as the pixels are counted by that. Over a preset the overlay has no *Filter*, and for a console that was
+    started without a filter it has no `lcd` and `sharp`, as its picture is not in 4:3 yet.
+  - *In the same frame*, before what is around and over the player. The glow is made of the picture without it, and a recording has it.
+  - *The pointer* is where it is seen: what bends the picture bends the place that the player is told, too.
+  - *Measured* with the ignored test `how_long_filters_take`, the median for a frame with and without: at 4K on an Intel UHD 5.6 ms for `crt` and 3.3 for none, on 1080 lines 1.5 and 1.4;
+    on a Quadro T2000 at 4K 0.8 and 0.5. Most of it was saved by working in the pixels of the console rather than those of the screen (15 ms before).
+  - *Cost:* mpv draws subtitles and its controls into the picture, so these are seen through the filter. Comics and music have none, as our programs draw what is around in the same window.
+  - *Not there:* how strong a filter is; one that is chosen by the console; games that change their resolution while they run, or that turn the screen; X11.
 - **0092 — Without a desktop, the `hub-compositor` has the screen itself** ([`wiki/Running-Without-a-Desktop.md`](./wiki/Running-Without-a-Desktop.md)). Hub looks for a display, and if there is none, neither
   Wayland nor X11, it starts the compositor with `--direct`. *Why:* a machine for the living room needs no desktop below Credenza, and the compositor had all of its screen already.
   - *One seam:* `Backend` in the `hub-compositor` is a window or the screen itself (`direct.rs`). Layers, regions, the overlay, recording and the pace know nothing of which it is. libseat gives it the card and

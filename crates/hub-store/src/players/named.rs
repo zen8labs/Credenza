@@ -3,7 +3,8 @@
 //! chosen by looking or by pressing something: cores, shaders and buttons.
 
 use hub_core::{
-    ContentKind, FAST_FORWARD as SPEEDS, LANGUAGES, MOST_RUN_AHEAD, SAMPLES, SCALES, subtitle_sizes,
+    ContentKind, FAST_FORWARD as SPEEDS, Filter, LANGUAGES, MOST_RUN_AHEAD, SAMPLES, SCALES,
+    subtitle_sizes,
 };
 
 use super::*;
@@ -16,6 +17,7 @@ const GAMES: Names = &[
     (ANTIALIASING, ANTIALIASING),
     (ASPECT, ASPECT),
     (MODE, MODE),
+    (FILTER, FILTER),
     (INTEGER_SCALE, INTEGER_SCALE),
     (SMOOTH, SMOOTH),
     (RESUME, RESUME),
@@ -37,6 +39,7 @@ const VIDEOS: Names = &[
     (HARDWARE_DECODING, HARDWARE_DECODING),
     (PASSTHROUGH, PASSTHROUGH),
     (MODE, VIDEO_MODE),
+    (FILTER, VIDEO_FILTER),
 ];
 const MUSIC: Names = &[
     (REPLAY_GAIN, REPLAY_GAIN),
@@ -98,6 +101,12 @@ impl PlayerSetting {
             ANTIALIASING => numbers(SAMPLES),
             ASPECT => names(&ASPECTS),
             MODE | COMIC_MODE | MUSIC_MODE | VIDEO_MODE => names(&MODES),
+            FILTER => names(&FILTERS),
+            VIDEO_FILTER => {
+                let mut filters = FILTERS.to_vec();
+                filters.retain(|(filter, _)| Filter::PLAIN.contains(filter));
+                names(&filters)
+            }
             SPEED => numbers(SPEEDS),
             RUN_AHEAD => numbers(0..=MOST_RUN_AHEAD),
             AUDIO_LANGUAGE | SUBTITLE_LANGUAGE => numbers(LANGUAGES),
@@ -141,11 +150,15 @@ impl PlayerSetting {
     ) -> Result<(), NotText> {
         let mut rows = self.rows(players, scope);
         rows.retain(|(name, _)| *name != self.stored);
+        if self.stored == FILTER && value.is_some() {
+            // It takes the place of a preset.
+            rows.retain(|(name, _)| *name != SHADER);
+        }
         rows.extend(value.map(|value| {
             let value = match value {
                 ON => "true",
                 // Some have a choice of that name.
-                OFF if self.stored != REPLAY_GAIN => "false",
+                OFF if ![REPLAY_GAIN, FILTER, VIDEO_FILTER].contains(&self.stored) => "false",
                 value => value,
             };
             (self.stored, value.to_string())

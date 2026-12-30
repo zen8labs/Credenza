@@ -63,6 +63,7 @@ These changes last until the video ends. To keep a choice, set it in Credenza in
 | Video, audio and subtitle track (single videos only) | `--vid`, `--aid`, `--sid` |
 | Audio delay, Subtitle delay (single videos only) | `--audio-delay`, `--sub-delay` |
 | Display | [Full screen or decorated](Decorated-Mode-and-Overlay) |
+| Filter | None, it is done by Credenza: [CRT or Curved CRT](Emulators-and-Settings#filters). Subtitles and controls are seen through it too |
 
 What is *Not set* is up to mpv and your `mpv.conf`, which Credenza never changes. It is in `~/.config/mpv/`, or in `~/.var/app/io.github.magiskboy.Credenza/config/mpv/` for the Flatpak.
 

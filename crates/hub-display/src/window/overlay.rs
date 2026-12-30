@@ -26,6 +26,8 @@ pub enum Choice {
     Fullscreen,
     /// To have it in a part of that, with something around it.
     Decorated,
+    /// To have it look otherwise: as the next filter does.
+    Filter,
     /// To end what waits.
     Leave,
     Previous,
@@ -145,6 +147,7 @@ impl Overlay {
             Choice::Browser => "globe",
             Choice::Fullscreen => "full-screen",
             Choice::Decorated => "decorated",
+            Choice::Filter => "filter",
             Choice::Leave => "stop",
             _ => "play",
         };

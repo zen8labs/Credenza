@@ -99,14 +99,19 @@ impl Decor {
     }
 }
 
-/// Where a game of `system` is, if its picture has the shape `aspect`. So there is nothing black
-/// beside it.
-pub fn area(system: System, aspect: Aspect) -> Area {
-    let shape = match aspect {
+/// The shape a game of `system` has if it is shown in `aspect`: how wide for how high.
+pub(crate) fn shape(system: System, aspect: Aspect) -> (u16, u16) {
+    match aspect {
         Aspect::Standard => (4, 3),
         Aspect::Wide => (16, 9),
         Aspect::Core | Aspect::SquarePixels | Aspect::Stretched => system.shape(),
-    };
+    }
+}
+
+/// Where a game of `system` is, if its picture has the shape `aspect`. So there is nothing black
+/// beside it.
+pub fn area(system: System, aspect: Aspect) -> Area {
+    let shape = shape(system, aspect);
     match Decor::of(system) {
         Decor::Console => BESIDE_GAMEPAD.shaped(shape),
         Decor::Handheld(handheld) => handheld.screen.shaped(shape),

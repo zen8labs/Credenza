@@ -1,6 +1,7 @@
 //! The rows that set up players.
 
 use crate::emulator::RETROARCH;
+use crate::filter::Filter;
 use crate::library::ContentKind;
 use crate::player::{
     Aspect, ComicSettings, Core, FAST_FORWARD, GameSettings, Graphics, Installed, LANGUAGES,
@@ -229,6 +230,16 @@ impl SettingsPages {
             Scope::Group(_) => {}
         }
         rows.push(self.mode_of(&set, |settings| &mut settings.mode));
+        if self.preferences.decorates {
+            let names = &self.texts().player;
+            rows.push(self.optional(
+                names.filter,
+                &Filter::PLAIN,
+                &set,
+                |settings| &mut settings.filter,
+                |filter| (names.filter_name)(filter).into(),
+            ));
+        }
         rows
     }
 
@@ -298,6 +309,7 @@ impl SettingsPages {
                     request: &|settings| self.request(settings),
                 };
                 rows.extend(self.mode_row(&set));
+                rows.extend(self.filter_row(&set));
                 // What is left is for emulators.
                 return rows;
             }
@@ -311,6 +323,7 @@ impl SettingsPages {
                     request: &|settings| self.request(settings),
                 };
                 rows.extend(self.mode_row(&set));
+                rows.extend(self.filter_row(&set));
                 self.add_picture_rows(&mut rows, &set, graphics);
                 return rows;
             }
@@ -334,23 +347,6 @@ impl SettingsPages {
             let value = self.own_or_counting(own.core.as_ref().map(name), counts);
             rows.push(Row::new(names.core, Action::Open(Page::Cores)).value(value));
         }
-        let name = |shader: &Shader| {
-            let Shader::Preset(path) = shader else {
-                return texts.settings.off.into();
-            };
-            let name = path.file_stem().unwrap_or(path.as_os_str());
-            if is_there(&Installed::Shader(path.clone())) {
-                name.to_string_lossy().into()
-            } else {
-                (names.not_installed)(&name.to_string_lossy())
-            }
-        };
-        let value = self.own_or_counting(
-            own.shader.as_ref().map(name),
-            counts.shader.as_ref().map(name),
-        );
-        rows.push(Row::new(names.shader, Action::Browse(Browse::Shader)).value(value));
-
         let aspect = |aspect| (names.aspect)(aspect).to_string();
         let set = Changes {
             own,
@@ -359,6 +355,7 @@ impl SettingsPages {
         };
         if !matches!(scopes[0], Scope::Kind(_)) {
             rows.extend(self.mode_row(&set));
+            rows.push(self.browsed_filter());
         }
         rows.push(self.optional(
             names.aspect_ratio,
@@ -427,6 +424,69 @@ impl SettingsPages {
         self.optional(names.mode, &Mode::ALL, &set, field, |mode| {
             (names.mode_name)(mode).into()
         })
+    }
+
+    /// The row for the filter of what RetroArch plays, or may play: it has some of its own, in files.
+    pub(super) fn browsed_filter(&self) -> Row {
+        let names = &self.texts().player;
+        let scopes = self.scopes();
+        let is_there = |chosen: &Installed| !self.preferences.gone.contains(chosen);
+        let (counts, _) = self.preferences.players.games_in(scopes, is_there);
+        let own = self.preferences.players.games(&scopes[0]);
+        let name = |shader: &Shader| match shader {
+            Shader::Filter(filter) => (names.filter_name)(*filter).into(),
+            Shader::Preset(path) => {
+                let name = path.file_stem().unwrap_or(path.as_os_str());
+                if is_there(&Installed::Shader(path.clone())) {
+                    name.to_string_lossy().into()
+                } else {
+                    (names.not_installed)(&name.to_string_lossy())
+                }
+            }
+        };
+        let value = self.own_or_counting(
+            own.shader.as_ref().map(name),
+            counts.shader.as_ref().map(name),
+        );
+        Row::new(names.filter, Action::Browse(Browse::Shader)).value(value)
+    }
+
+    /// The same for what something else plays. One of RetroArch does nothing there.
+    fn filter_row(&self, set: &Changes<'_, GameSettings>) -> Option<Row> {
+        let names = &self.texts().player;
+        let not_set = self.texts().settings.not_set;
+        let of = |settings: &GameSettings| match &settings.shader {
+            Some(Shader::Filter(filter)) => Some(*filter),
+            Some(Shader::Preset(_)) | None => None,
+        };
+        let name = |filter: Filter| String::from((names.filter_name)(filter));
+        let choices = self.filters().iter().copied().map(Some);
+        let choices: Vec<_> = std::iter::once(None).chain(choices).collect();
+        let value = self.own_or_counting(of(&set.own).map(name), of(&set.counts).map(name));
+        let row = || {
+            let row = self.choice(
+                names.filter,
+                &choices,
+                of(&set.own),
+                |filter| filter.map_or(not_set.into(), name),
+                |filter| {
+                    (set.request)(GameSettings {
+                        shader: filter.map(Shader::Filter),
+                        ..set.own.clone()
+                    })
+                },
+            );
+            row.value(value)
+        };
+        self.preferences.decorates.then(row)
+    }
+
+    /// The filters of Hub there are for the games that the open page is for.
+    fn filters(&self) -> &'static [Filter] {
+        if self.is_for_pc() {
+            return Filter::of(Some(System::Pc));
+        }
+        Filter::of(self.console().and_then(System::from_label))
     }
 
     /// How the emulator with this id can draw 3D. That is known of those Hub installed.
@@ -614,12 +674,21 @@ impl SettingsPages {
             .collect()
     }
 
-    /// The shaders there are to choose from besides those in the folder that is shown.
+    /// The filters there are to choose from besides those in the folder that is shown.
     pub(super) fn shader_rows(&self) -> Vec<Row> {
-        let texts = &self.texts().settings;
+        let texts = self.texts();
         let own = self.preferences.players.games(&self.scopes()[0]).shader;
-        let choices = [(texts.not_set, None), (texts.off, Some(Shader::Off))];
-        let rows = choices.into_iter().map(|(label, shader)| {
+        // Without the screen of Hub there is nobody else to do it.
+        let filters = match self.preferences.decorates {
+            true => self.filters(),
+            false => &[Filter::Off],
+        };
+        let filters = filters.iter().map(|filter| {
+            let name = (texts.player.filter_name)(*filter);
+            (name, Some(Shader::Filter(*filter)))
+        });
+        let choices = std::iter::once((texts.settings.not_set, None)).chain(filters);
+        let rows = choices.map(|(label, shader)| {
             let in_use = own == shader;
             Row::new(label, self.choose_shader(shader)).chosen(in_use)
         });

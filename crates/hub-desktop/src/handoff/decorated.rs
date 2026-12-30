@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use hub_core::decor::{self, Area};
-use hub_core::{Buttons, ContentKind, ItemId, Mode, System};
+use hub_core::{Buttons, ContentKind, Filter, ItemId, Mode, Source, System};
 use hub_display::window::decor::Shown;
 use hub_players::compositor::Part;
 use hub_players::{comic, compositor};
@@ -38,11 +38,21 @@ pub struct PlayedGame {
     pub cover: Option<PathBuf>,
     /// Where it is then.
     pub area: Area,
+    /// What is known of its picture.
+    pub source: Source,
     /// What the user presses for the buttons of the console.
     pub buttons: Buttons,
 }
 
 impl Played {
+    /// What is known of its picture.
+    pub(super) fn source(&self) -> Source {
+        match self {
+            Self::Game(game) => game.source,
+            Self::Video(_) => Source::default(),
+        }
+    }
+
     /// Which part of the screen it has.
     pub(super) fn part(&self, mode: Mode) -> Option<Part> {
         let part = match self {
@@ -188,14 +198,8 @@ impl Handoff {
         let Some(framed) = &mut playing.framed else {
             return;
         };
-        let id = match &framed.played {
-            Some(Played::Game(game)) => (ContentKind::Game, game.id),
-            Some(Played::Video(video)) => {
-                let viewing = self.viewing.borrow();
-                let shown = viewing.as_ref().map_or(video.id, |viewed| viewed.shown);
-                (ContentKind::Video, shown)
-            }
-            None => return,
+        let Some(id) = self.shown_in(framed) else {
+            return;
         };
         self.session.set_mode(id, mode);
         framed.mode = mode;
@@ -205,6 +209,47 @@ impl Handoff {
             screen.say(compositor::region(framed.part()));
         }
         drop(current);
+        // The menus say it too.
+        self.frontend.refresh();
+    }
+
+    /// The type and the id of what is `framed`: of the video that shows now, for one of several.
+    fn shown_in(&self, framed: &Framed) -> Option<(ContentKind, ItemId)> {
+        Some(match framed.played.as_ref()? {
+            Played::Game(game) => (ContentKind::Game, game.id),
+            Played::Video(video) => {
+                let viewing = self.viewing.borrow();
+                let shown = viewing.as_ref().map_or(video.id, |viewed| viewed.shown);
+                (ContentKind::Video, shown)
+            }
+        })
+    }
+
+    /// The filter that what is played is seen through, if it can have one.
+    pub(super) fn filter(&self) -> Option<Filter> {
+        let playing = self.playing.borrow();
+        let framed = playing.as_ref()?.framed.as_ref()?;
+        framed.played.as_ref().and(framed.filter)
+    }
+
+    /// Has what is played seen through the filter after the one it has, now and the next time.
+    pub(super) fn change_filter(&self) {
+        let mut playing = self.playing.borrow_mut();
+        let framed = playing.as_mut().and_then(|it| it.framed.as_mut());
+        let Some(framed) = framed else { return };
+        let (Some(filter), Some(played)) = (&mut framed.filter, &framed.played) else {
+            return;
+        };
+        *filter = filter.next(played.source().filters());
+        let filter = *filter;
+        tracing::info!(?filter, "changing the filter");
+        if let Some(screen) = &self.screen {
+            screen.say(framed.filtered());
+        }
+        if let Some(id) = self.shown_in(framed) {
+            self.session.set_filter(id, filter);
+        }
+        drop(playing);
         // The menus say it too.
         self.frontend.refresh();
     }

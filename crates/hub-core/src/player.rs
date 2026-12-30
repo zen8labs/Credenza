@@ -6,7 +6,8 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use crate::controls::{Buttons, Keys};
+use crate::controls::{Buttons, Handheld, Keys};
+use crate::filter::Filter;
 use crate::language::WatchingTexts;
 use crate::library::{ContentKind, ItemId, LibraryItem};
 use crate::names::Names;
@@ -70,12 +71,12 @@ impl Aspect {
     ];
 }
 
-/// A choice of shader.
+/// What is done to the picture of a game. It is one choice, as two at once would spoil each other.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Shader {
-    /// None at all.
-    Off,
-    /// The preset in this file, relative to the directory of shaders if it is in there.
+    /// A filter of Hub, for whatever plays, or none at all.
+    Filter(Filter),
+    /// One of RetroArch, which only that can do: the preset in this file, relative to the directory of shaders if it is in there.
     Preset(PathBuf),
 }
 
@@ -105,7 +106,7 @@ pub struct GameSettings {
     pub keys: Option<Keys>,
     /// The libretro core, by its base name such as `snes9x`. Not for all games at once.
     pub core: Option<String>,
-    /// The shader.
+    /// The filter. For every emulator, and for all games at once too.
     pub shader: Option<Shader>,
     /// The shape of the picture.
     pub aspect: Option<Aspect>,
@@ -133,6 +134,25 @@ pub struct GameSettings {
 }
 
 impl GameSettings {
+    /// The filter of Hub that it is shown with.
+    pub fn filter(&self) -> Filter {
+        match self.shader {
+            Some(Shader::Filter(filter)) => filter,
+            Some(Shader::Preset(_)) | None => Filter::Off,
+        }
+    }
+
+    /// The shape that a game of `system` is to have. What a core says is only about that of a television,
+    /// which is what a filter counts pixels by.
+    pub fn aspect_on(&self, system: System) -> Aspect {
+        let aspect = self.aspect.unwrap_or(Aspect::Core);
+        let is_on_television = Handheld::of(system).is_none() && system.shape() == (4, 3);
+        match aspect {
+            Aspect::Core if is_on_television && self.filter() != Filter::Off => Aspect::Standard,
+            aspect => aspect,
+        }
+    }
+
     /// What is set here, and else what is in `other`.
     #[must_use]
     fn or(self, other: &Self) -> Self {
@@ -400,6 +420,8 @@ pub struct VideoSettings {
     pub subtitle_delay: Option<i32>,
     /// How much of the screen it has.
     pub mode: Option<Mode>,
+    /// How its picture is to look.
+    pub filter: Option<Filter>,
 }
 
 impl VideoSettings {
@@ -423,6 +445,7 @@ impl VideoSettings {
             audio_delay: self.audio_delay.or(other.audio_delay),
             subtitle_delay: self.subtitle_delay.or(other.subtitle_delay),
             mode: self.mode.or(other.mode),
+            filter: self.filter.or(other.filter),
         }
     }
 }
@@ -560,6 +583,11 @@ impl Players {
     /// The mode for a video in `scopes`, the closest first.
     pub(crate) fn mode_of_video(&self, scopes: &[Scope]) -> Mode {
         self.videos_in(scopes).mode.unwrap_or_default()
+    }
+
+    /// The filter for a video in `scopes`, the closest first.
+    pub(crate) fn filter_of_video(&self, scopes: &[Scope]) -> Filter {
+        self.videos_in(scopes).filter.unwrap_or_default()
     }
 
     /// What is set for a video in `scopes`, the closest first, by something closer than all
@@ -755,6 +783,28 @@ mod tests {
     }
 
     #[test]
+    fn a_filter_has_a_game_be_as_wide_as_on_a_television() {
+        let on = |shader, aspect, system| {
+            let settings = GameSettings {
+                shader,
+                aspect,
+                ..GameSettings::default()
+            };
+            settings.aspect_on(system)
+        };
+        let crt = Some(Shader::Filter(Filter::Crt));
+        assert_eq!(on(None, None, System::Nes), Aspect::Core);
+        assert_eq!(on(crt.clone(), None, System::Nes), Aspect::Standard);
+        assert_eq!(on(crt.clone(), None, System::GameBoy), Aspect::Core);
+        assert_eq!(
+            on(crt, Some(Aspect::SquarePixels), System::Nes),
+            Aspect::SquarePixels
+        );
+        let preset = Some(Shader::Preset("crt.slangp".into()));
+        assert_eq!(on(preset, None, System::Nes), Aspect::Core);
+    }
+
+    #[test]
     fn the_closest_level_counts_for_each_setting() {
         let zelda = game("SNES", "Zelda");
         let all = GameSettings {
@@ -806,7 +856,7 @@ mod tests {
             ..core("bsnes")
         };
         let all = GameSettings {
-            shader: Some(Shader::Off),
+            shader: Some(Shader::Filter(Filter::Off)),
             ..GameSettings::default()
         };
         let players = Players::new(
@@ -822,7 +872,7 @@ mod tests {
         let installed = Installed::Core("snes9x".into());
         let (counts, gone) = players.for_game(&zelda, |chosen| *chosen == installed);
         assert_eq!(counts.core.as_deref(), Some("snes9x"));
-        assert_eq!(counts.shader, Some(Shader::Off));
+        assert_eq!(counts.shader, Some(Shader::Filter(Filter::Off)));
         let shader = Installed::Shader("crt.slangp".into());
         assert_eq!(gone, [Installed::Core("bsnes".into()), shader]);
     }

@@ -16,7 +16,7 @@ Credenza is an open source couch frontend for Linux. It scans your folders into 
 
 - [Supported Systems](Supported-Systems): folder names, file extensions and cores for every console
 - [BIOS Files](BIOS-Files): which consoles need one, and where it goes
-- [Emulators and Settings](Emulators-and-Settings): RetroArch, standalone emulators, shaders, resolution, save states
+- [Emulators and Settings](Emulators-and-Settings): RetroArch, standalone emulators, filters, resolution, save states
 - [PC Games](PC-Games): Linux games next to your ROMs
 
 ## Video, music and comics

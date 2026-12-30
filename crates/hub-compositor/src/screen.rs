@@ -67,6 +67,7 @@ use crate::arrow::Arrow;
 use crate::backend::{Backend, MouseStyle};
 use crate::capture::Captures;
 use crate::displays::{Wanted, Wishes};
+use crate::filter::{Filters, Look};
 use crate::glow::Glow;
 use crate::input::Pointer;
 use crate::lock::Lock;
@@ -93,6 +94,10 @@ pub struct Screen {
     has_glow: bool,
     /// What makes them, once that was needed. Nothing if it cannot be done.
     pub(crate) glow: Option<Option<Glow>>,
+    /// How the player is to look, if not as it is.
+    pub(crate) look: Option<Look>,
+    /// What makes it look so, once that was needed.
+    pub(crate) filters: Option<Filters>,
     /// Speaks with Hub, if that is there.
     pub pipe: Option<Pipe>,
     /// Whether Shift+Tab is for Hub.
@@ -217,6 +222,8 @@ impl Screen {
             region: Region::Whole,
             has_glow: false,
             glow: None,
+            look: None,
+            filters: None,
             pipe: None,
             has_overlay_key: false,
             windows: Default::default(),
@@ -299,6 +306,7 @@ impl Screen {
                 (self.is_shown, self.is_ending) = (false, false);
                 (self.pace, self.catch_up) = (Pace::default(), CatchUp::default());
                 self.place(Region::Whole, false);
+                self.look = None;
                 self.is_due = true;
             }
             Asked::Ends => self.is_ending = true,
@@ -309,6 +317,20 @@ impl Screen {
                     None => tracing::warn!(?part, "this is no part of the screen"),
                 },
             },
+            Asked::Filter {
+                filter,
+                shape,
+                columns,
+                lines,
+            } => {
+                self.look = filter.map(|filter| Look {
+                    filter,
+                    shape: shape.filter(|(wide, high)| *wide > 0 && *high > 0),
+                    columns: columns.filter(|columns| *columns > 0),
+                    lines: lines.filter(|lines| *lines > 0),
+                });
+                self.is_due = true;
+            }
             Asked::Fullscreen { on } => self.backend.set_fullscreen(on),
             Asked::Display {
                 display,
@@ -470,6 +492,14 @@ impl Screen {
         self.seen(Layer::Player)
             .next()
             .map(ToplevelSurface::wl_surface)
+    }
+
+    /// The window that is shown as [`look`](Self::look) says: not a dialog of the player.
+    pub(crate) fn filtered_window(&self) -> Option<&WlSurface> {
+        self.look?;
+        let mut windows = self.seen(Layer::Player);
+        let window = windows.find(|window| window.parent().is_none());
+        window.map(ToplevelSurface::wl_surface)
     }
 
     /// Gives the keyboard to the window in front.

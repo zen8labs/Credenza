@@ -295,6 +295,7 @@ impl Handoff {
             Some(screen) => {
                 let (plan, framed) = around::frame(&title, plan, frame);
                 screen.say(compositor::region(framed.part()));
+                screen.say(framed.filtered());
                 self.decorate(&framed);
                 (plan, Some(framed))
             }
