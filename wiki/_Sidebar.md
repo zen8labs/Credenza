@@ -21,6 +21,7 @@
 - [Collections and Metadata](Collections-and-Metadata)
 - [Themes](Themes)
 - [Making a Theme](Making-a-Theme)
+- [Example Themes](Example-Themes)
 - [Decorated Mode and Overlay](Decorated-Mode-and-Overlay)
 - [Captures](Captures)
 - [Files](Files)

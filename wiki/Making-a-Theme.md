@@ -32,7 +32,7 @@ Surfaces are written in [Slint](https://slint.dev). Credenza loads them while it
    credenza theme pack <folder>
    ```
 
-There are also two small examples in [`examples/themes/`](https://github.com/zen8labs/Credenza/tree/main/examples/themes): `light` only sets colors, and `carousel` replaces three surfaces.
+There are also two small [example themes](Example-Themes): one only sets colors, and the other replaces three surfaces.
 
 ## Commands
 

@@ -406,13 +406,29 @@ mod tests {
         compile_theme("card", &[("item-card.slint", CARD)]).unwrap();
     }
 
+    /// Writes the themes of `wiki/Example-Themes.md` to `dir`: `##` is a theme, `###` a file of it.
+    fn write_examples(dir: &Path) {
+        let page = include_str!("../../../../wiki/Example-Themes.md");
+        for theme in page.split("\n## ").skip(1) {
+            let mut files = theme.split("\n### ");
+            let name = files.next().unwrap().lines().next().unwrap();
+            let dir = dir.join(name.to_lowercase());
+            std::fs::create_dir_all(&dir).unwrap();
+            for file in files {
+                let (name, rest) = file.split_once("\n\n```").unwrap();
+                let (_, code) = rest.split_once('\n').unwrap();
+                let (code, _) = code.split_once("\n```").unwrap();
+                std::fs::write(dir.join(name), code).unwrap();
+            }
+        }
+    }
+
     #[test]
     fn the_themes_that_come_with_hub_work() {
-        let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/themes");
-        // Imports are compared by path, and Slint resolves the `..`.
-        let examples = examples.canonicalize().unwrap();
+        let examples = std::env::temp_dir().join(format!("hub-ui-{}-wiki", std::process::id()));
+        write_examples(&examples);
         let themes = Themes {
-            sources: vec![source().join("themes"), examples],
+            sources: vec![source().join("themes"), examples.clone()],
             unpacked: PathBuf::new(),
         };
         let names = themes.names();
@@ -447,6 +463,7 @@ mod tests {
                 });
             }
         });
+        std::fs::remove_dir_all(&examples).unwrap();
     }
 
     #[test]

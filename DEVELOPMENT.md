@@ -133,6 +133,7 @@ edited on the web is lost. A page is one file, its title the name of the file, a
 - Pictures are in `wiki/images/`, of free content only, which `Home.md` credits.
 - `scripts/check-wiki.py` finds broken links, headings and pictures. A test in `system.rs` compares the table of consoles with the code, and says what it should be.
 - `wiki/Making-a-Theme.md` is part of the program too: `credenza theme new` writes what is between its `reference` markers for AI agents.
+- A test in `theme/ui.rs` compiles the themes of `wiki/Example-Themes.md`: `##` is a theme, `###` a file of it, followed by its code block.
 
 ### In a virtual machine
 
