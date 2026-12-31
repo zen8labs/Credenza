@@ -105,7 +105,7 @@ Comics/
 
 ## Photos
 
-Credenza shows `.jpg`, `.jpeg`, `.jpe`, `.png` and `.webp` files. Every folder is an album, with the name of the folder.
+Credenza shows `.jpg`, `.jpeg`, `.jpe`, `.png`, `.webp` and `.avif` files, and `.heic`, `.heif` and `.hif` [where the system can](Photos#heic). Every folder is an album, with the name of the folder.
 
 - The date a photo was taken is read from the photo itself, otherwise from its name.
 - Hidden folders and the small copies that a NAS makes are left out. So are the [screenshots](Captures) of Credenza, which have a tab of their own.

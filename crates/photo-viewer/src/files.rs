@@ -8,7 +8,7 @@ use hub_pipe::photo::{EXTENSIONS, List};
 
 /// The photos that `paths` name, and the one to begin with. A folder stands for all in it and in
 /// its folders. A single file is shown with those beside it.
-pub fn find(paths: &[PathBuf]) -> Result<(Vec<PathBuf>, usize)> {
+pub fn find(paths: &[PathBuf]) -> Result<List> {
     if let [path] = paths
         && !path.is_dir()
     {
@@ -20,7 +20,11 @@ pub fn find(paths: &[PathBuf]) -> Result<(Vec<PathBuf>, usize)> {
             photos.insert(0, path.clone());
             0
         });
-        return Ok((photos, at));
+        return Ok(List {
+            photos,
+            start: at,
+            favorites: None,
+        });
     }
     let mut photos = Vec::new();
     for path in paths {
@@ -30,16 +34,18 @@ pub fn find(paths: &[PathBuf]) -> Result<(Vec<PathBuf>, usize)> {
             photos.push(path.clone());
         }
     }
-    Ok((photos, 0))
+    Ok(List {
+        photos,
+        ..List::default()
+    })
 }
 
 /// Those in the file `list` that Hub wrote, and the one to begin with.
-pub fn read(list: &Path) -> Result<(Vec<PathBuf>, usize)> {
+pub fn read(list: &Path) -> Result<List> {
     let text = std::fs::read(list).with_context(|| format!("cannot open {}", list.display()))?;
-    let List { photos, start } =
-        serde_json::from_slice(&text).context("it is no list of photos")?;
-    let start = start.min(photos.len().saturating_sub(1));
-    Ok((photos, start))
+    let mut list: List = serde_json::from_slice(&text).context("it is no list of photos")?;
+    list.start = list.start.min(list.photos.len().saturating_sub(1));
+    Ok(list)
 }
 
 /// The photos of one folder.
@@ -115,12 +121,12 @@ mod tests {
         }
         let root = dir.path().to_path_buf();
         let names = |paths: &[PathBuf]| {
-            let (photos, at) = find(paths).unwrap();
-            let names = photos.iter().map(|photo| {
+            let list = find(paths).unwrap();
+            let names = list.photos.iter().map(|photo| {
                 let name = photo.strip_prefix(&root).unwrap();
                 name.to_str().unwrap().to_string()
             });
-            (names.collect::<Vec<_>>(), at)
+            (names.collect::<Vec<_>>(), list.start)
         };
         let all = ["9.png", "a/x/1.webp", "b/2.jpg", "b/10.JPG"].map(String::from);
         assert_eq!(names(std::slice::from_ref(&root)), (all.to_vec(), 0));

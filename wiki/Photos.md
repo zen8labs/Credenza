@@ -1,7 +1,9 @@
-Credenza has a photo viewer of its own, for JPEG, PNG and WebP. It never changes your photos.
+Credenza has a photo viewer of its own, for JPEG, PNG, WebP, HEIC and AVIF. It never changes your photos.
 
 - [Albums](#albums)
+- [Slideshow](#slideshow)
 - [Controls](#controls)
+- [HEIC](#heic)
 - [Using it without Credenza](#using-it-without-credenza)
 
 ## Albums
@@ -17,12 +19,28 @@ Favorites and your own collections work as for everything else. Which photos you
 
 Small versions of your photos are kept in the data folder of Credenza, and are made when you first scroll to them.
 
+## Slideshow
+
+Press **Select** on an album, a collection of photos, **All Photos** or the favorites, then choose **Slideshow**. On a single photo it starts there and goes on with the rest of the album. While you look at photos, **A** starts and stops it.
+
+The menu of the viewer has its settings, which are kept for the next time:
+
+| | |
+|---|---|
+| **Time per photo** | 3 to 60 seconds |
+| **Shuffle** | In a random order |
+| **Repeat** | Start again at the end |
+
+Left and Right still go to the photo before or after. The screen stays on. Music goes on, so start an album first for a slideshow with music; the [overlay](Decorated-Mode-and-Overlay#overlay) changes the track.
+
 ## Controls
 
 | | Gamepad | Keyboard | Mouse |
 |---|---|---|---|
 | Photo before, after | Left, Right | ← → | Click near the left or right edge |
 | Ten photos back or ahead | LB, RB | Page Up, Page Down | |
+| Start, stop the slideshow | A | Enter | |
+| Favorite | X | S | |
 | First, last photo | | Home, End | |
 | Zoom out, in | LT, RT | `-`, `+` | Wheel |
 | Move around while zoomed in | D-pad, stick | ← → ↑ ↓ | Drag |
@@ -31,7 +49,16 @@ Small versions of your photos are kept in the data folder of Credenza, and are m
 
 The menu turns the photo and shows when and with what it was taken. A turned photo is only turned until you leave.
 
-Music goes on while you look at photos.
+[Decorated mode](Decorated-Mode-and-Overlay) puts each photo in a frame on a wall in its colors.
+
+## HEIC
+
+iPhones and some other phones save photos as HEIC. Whether Credenza can show them depends on the decoder for HEVC on your system:
+
+- **Flatpak:** it comes with the codecs that Flatpak installs by itself.
+- **Fedora package:** install `libheif-freeworld` from [RPM Fusion](https://rpmfusion.org).
+
+Photos that cannot be shown are left out. **Settings › Photos** says how many there are.
 
 ## Using it without Credenza
 
@@ -41,4 +68,4 @@ A build from source also gives you the viewer as a program of its own:
 photo-viewer [options] <file or folder>...
 ```
 
-A folder stands for all photos in it. A single file is shown with those beside it. `--windowed` opens a window instead of the full screen.
+A folder stands for all photos in it. A single file is shown with those beside it. `--slideshow` starts one, `--decorated` puts photos in frames, and `--windowed` opens a window instead of the full screen.

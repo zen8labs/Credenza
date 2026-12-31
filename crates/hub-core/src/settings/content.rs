@@ -44,7 +44,14 @@ impl SettingsPages {
             }
             ContentKind::Music => rows.extend(self.track_rows()),
             ContentKind::Comic => rows.extend(self.comic_rows()),
-            ContentKind::Photo => {}
+            ContentKind::Photo => {
+                rows.extend(self.photo_mode());
+                let not_shown = preferences.photos_not_shown;
+                if not_shown > 0 {
+                    let row = Row::new(texts.photos_not_shown, Action::Nothing);
+                    rows.push(row.value(not_shown.to_string()));
+                }
+            }
         }
         rows
     }

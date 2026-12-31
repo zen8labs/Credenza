@@ -291,7 +291,7 @@ impl Frontend {
     }
 
     /// Supplies the settings tab with what is in effect, for a part that changed that later.
-    fn refresher(&self) -> impl Fn() + 'static {
+    pub fn refresher(&self) -> impl Fn() + 'static {
         let this = self.this.clone();
         move || {
             if let Some(frontend) = this.upgrade() {
@@ -534,6 +534,11 @@ impl Frontend {
                 for scope in scopes {
                     players.set_comics(scope, settings);
                 }
+                String::new()
+            }
+            SettingsRequest::PhotoMode(mode) => {
+                self.storage.store.set_photo_mode(mode);
+                self.storage.players.borrow_mut().photo_mode = mode;
                 String::new()
             }
             SettingsRequest::Listening(scopes, settings) => {
@@ -1343,7 +1348,7 @@ impl Frontend {
         let setup = self.setup();
         match Scan::start(&self.dirs, setup.roots, self.storage.store.clone()) {
             Ok(scan) => {
-                self.scans.follow(scan, setup.lookups, || ());
+                self.scans.follow(scan, setup.lookups, self.refresher());
                 String::new()
             }
             Err(error) => {
@@ -1456,6 +1461,7 @@ impl Frontend {
             players: self.storage.players.borrow().clone(),
             cores: self.cores.borrow().clone(),
             emulators: self.storage.emulators.borrow().clone(),
+            photos_not_shown: self.session.photos_not_shown(),
             codec: self
                 .codec
                 .as_ref()

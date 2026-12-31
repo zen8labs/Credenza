@@ -17,6 +17,7 @@ pub struct Sounds {
     speaker: RefCell<Option<Speaker>>,
     /// The music the user chose.
     music: RefCell<Soundtrack>,
+    is_released: Cell<bool>,
 }
 
 impl Sounds {
@@ -28,6 +29,7 @@ impl Sounds {
             volumes: Cell::default(),
             speaker: RefCell::default(),
             music: RefCell::default(),
+            is_released: Cell::default(),
         }
     }
 
@@ -48,10 +50,18 @@ impl Sounds {
     /// until [`restore`](Self::restore).
     pub fn release(&self) {
         self.audio.replace(Audio::silent()).close();
+        self.is_released.set(true);
     }
 
-    /// Plays again.
+    pub fn is_released(&self) -> bool {
+        self.is_released.get()
+    }
+
+    /// Plays again, after a [`release`](Self::release).
     pub fn restore(&self) {
+        if !self.is_released.take() {
+            return;
+        }
         self.audio.replace((self.open)());
         self.set_volumes(self.volumes.get());
         let speaker = self.speaker.borrow().clone();

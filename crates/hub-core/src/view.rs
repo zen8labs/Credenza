@@ -240,6 +240,7 @@ pub enum ViewIcon {
     Utilities,
     Play,
     StartOver,
+    Slideshow,
     /// Being through with something.
     Finished,
     PlayNext,

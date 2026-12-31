@@ -271,6 +271,8 @@ pub struct SettingsTexts {
     pub hidden: &'static str,
 
     /// Leaves an item out everywhere.
+    /// How many photos this machine cannot show.
+    pub photos_not_shown: &'static str,
     pub hide: &'static str,
     pub hidden_items: &'static str,
     pub hidden_collections: &'static str,
@@ -731,6 +733,7 @@ pub struct StartTexts {
     pub start_over: &'static str,
     /// For photos.
     pub look: &'static str,
+    pub slideshow: &'static str,
     pub read: &'static str,
     pub read_on: &'static str,
     pub read_anew: &'static str,

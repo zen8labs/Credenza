@@ -17,6 +17,7 @@ pub fn scan(fs: &MemoryFs, roots: &Roots) -> Library {
         dates: &HashMap::new(),
         ahead: &|_| 0,
         thumbnails: Path::new("/small"),
+        formats: &["jpg".into()],
     };
     crate::scan(fs, roots, &kept, &|_| {}).library
 }

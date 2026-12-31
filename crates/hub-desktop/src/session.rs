@@ -3,6 +3,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -15,7 +16,7 @@ use hub_core::{
     GameSettings, Group, Hidden, Hub, Installed, ItemDetails, ItemId, KeptItem, Lack, Layout,
     Library, LibraryItem, Listing, Looking, Matches, Member, Metadata, Mode, MusicSettings,
     Network, NowPlaying, Own, Preferences, Question, RETROARCH, Reached, Scope, SettingsRequest,
-    Shader, Source, System, SystemUpdate, Tab, Target, VideoSettings, decor,
+    Shader, Slides, Source, System, SystemUpdate, Tab, Target, VideoSettings, decor,
 };
 use hub_display::window::decor::Video as VideoDecor;
 use hub_display::window::front::screen_size;
@@ -29,6 +30,7 @@ use hub_players::mpv::{Begin, Watched};
 use hub_players::music::Listening;
 use hub_players::output::play_on;
 use hub_players::pc;
+use hub_players::photo;
 use hub_players::retroarch::{self, Unplayable};
 use hub_store::Store;
 use hub_traits::{LaunchPlan, Pressed};
@@ -41,6 +43,7 @@ use crate::handoff::{Frame, Played, PlayedGame, PlayedVideo, PlayerRequest, now}
 use crate::input::SharedInput;
 use crate::own_screen;
 use crate::players::Players;
+use crate::programs::own_program;
 use crate::sounds::Sounds;
 use crate::storage::Storage;
 use crate::system_sound;
@@ -68,6 +71,8 @@ pub struct Session {
     on_lacking: OnceCell<Box<dyn Fn(BiosQuestion)>>,
     /// Starts and stops players. Without it, what would be started is only logged.
     on_player: OnceCell<Box<dyn Fn(PlayerRequest)>>,
+    /// How many photos the last scan left out, as they cannot be shown on this machine.
+    photos_not_shown: Cell<usize>,
     /// How many times the screen was handed over.
     handoffs: Cell<u32>,
     /// What went wrong with what was played last, if anything did.
@@ -100,6 +105,7 @@ impl Session {
             looking: Cell::default(),
             on_lacking: OnceCell::new(),
             on_player: OnceCell::new(),
+            photos_not_shown: Cell::default(),
             handoffs: Cell::default(),
             failure: RefCell::default(),
         }
@@ -308,9 +314,15 @@ impl Session {
     /// Plays the music of the tab that is showing.
     pub fn play_music(&self) {
         let hub = self.hub.borrow();
-        let state = hub.state();
-        let is_other = state.now_playing().is_some();
-        self.sounds.play_music(state.tab_kind(), is_other);
+        let kind = hub.state().tab_kind();
+        drop(hub);
+        self.play_music_for(kind);
+    }
+
+    /// Plays that of the tab of a content type, or of another one.
+    pub fn play_music_for(&self, kind: Option<ContentKind>) {
+        let is_other = self.hub.borrow().state().now_playing().is_some();
+        self.sounds.play_music(kind, is_other);
     }
 
     /// Asks whether to install the drivers that are missing.
@@ -365,6 +377,9 @@ impl Session {
             music.map(PlayerRequest::Music).for_each(handler);
             for target in outcome.listened {
                 self.listen(&target, handler);
+            }
+            for slides in outcome.slideshows {
+                self.show_slides(&slides, handler);
             }
             for (target, place) in outcome.added {
                 self.add_music(&target, place, handler);
@@ -486,9 +501,15 @@ impl Session {
         self.tick();
     }
 
-    /// Shows the result of a finished scan.
-    pub fn finish_scan(&self, library: Library) {
+    /// Shows the result of a finished scan, which left out so many photos.
+    pub fn finish_scan(&self, library: Library, photos_not_shown: usize) {
+        self.photos_not_shown.set(photos_not_shown);
         self.hub.borrow_mut().finish_scan(library);
+    }
+
+    /// How many photos there are that cannot be shown on this machine.
+    pub fn photos_not_shown(&self) -> usize {
+        self.photos_not_shown.get()
     }
 
     /// Shows covers that were made for comics.
@@ -566,10 +587,10 @@ impl Session {
         tracks.collect()
     }
 
-    /// Stores and shows that the track in the file at `path` is a favorite, or none any more.
-    pub fn mark_track(&self, path: &Path, on: bool) {
-        let item = self.kept_at(ContentKind::Music, path);
-        tracing::info!(title = item.title, on, "marked in the music-player");
+    /// Stores and shows that what is in the file at `path` is a favorite, or none any more.
+    pub fn mark(&self, kind: ContentKind, path: &Path, on: bool) {
+        let item = self.kept_at(kind, path);
+        tracing::info!(title = item.title, on, "marked in its player");
         if self.hub.borrow_mut().mark(item, on) {
             self.save_favorites();
         }
@@ -618,6 +639,26 @@ impl Session {
         if let Some((item, listening)) = self.plan_music(target) {
             handler(PlayerRequest::Listen { item, listening });
         }
+    }
+
+    /// Has photos shown one after the other.
+    fn show_slides(&self, slides: &Slides, handler: &dyn Fn(PlayerRequest)) {
+        self.failure.replace(None);
+        self.set_notice("");
+        let hub = self.hub.borrow();
+        let (photos, start) = hub.state().slides(slides);
+        let Some(item) = photos.get(start).map(|photo| photo.kept()) else {
+            return;
+        };
+        tracing::info!(photos = photos.len(), "slideshow");
+        let players = &self.players;
+        let mappings = players.gamepad_mappings(ContentKind::Photo, self.gamepads());
+        let plan = players.look_at((photos, start), (true, self.mode_of_photos()), &mappings);
+        handler(PlayerRequest::Start {
+            item,
+            plan,
+            frame: None,
+        });
     }
 
     /// Has the music that `target` stands for added to what plays.
@@ -818,6 +859,11 @@ impl Session {
         }
     }
 
+    /// The mode that photos are shown in.
+    pub fn mode_of_photos(&self) -> Mode {
+        self.storage.players.borrow().photo_mode.unwrap_or_default()
+    }
+
     /// The mode that the comic with this `id` is shown in.
     pub fn mode_of_comic(&self, id: ItemId) -> Mode {
         let hub = self.hub.borrow();
@@ -865,7 +911,10 @@ impl Session {
         let mode = Some(mode);
         let kept = self.kept(id);
         match kind {
-            ContentKind::Photo => {}
+            ContentKind::Photo => {
+                store.set_photo_mode(mode);
+                players.photo_mode = mode;
+            }
             ContentKind::Comic => {
                 let settings = ComicSettings {
                     mode,
@@ -1092,7 +1141,10 @@ impl Session {
                     .map(|system| self.plan_game((item, anew), system, &mappings))
                     .and_then(|plan| plan.map_err(|why| unplayable = Some(why)).ok()),
                 ItemDetails::Comic { .. } => Some(players.read((item, anew), by, &mappings)),
-                ItemDetails::Photo { .. } => Some(players.look_at(item, hub.state(), &mappings)),
+                ItemDetails::Photo { .. } => {
+                    let photos = hub.state().photos_around(id);
+                    Some(players.look_at(photos, (false, self.mode_of_photos()), &mappings))
+                }
                 ItemDetails::Music { .. } => {
                     let listening = players.listen(item, by, output, &mappings);
                     opening = Some(listening.opening);
@@ -1162,6 +1214,16 @@ fn console_of(game: &LibraryItem) -> Option<(System, Option<&str>)> {
     }
 }
 
+/// What the names of the photos end in that can be shown on this machine. That depends on what is
+/// installed, so the viewer is asked each time.
+fn photo_formats() -> Vec<String> {
+    let mut viewer = Command::new(own_program(photo::PROGRAM));
+    let answer = viewer.arg(photo::FORMATS).output();
+    let answer = answer.inspect_err(|error| tracing::error!(%error, "there is no photo-viewer"));
+    let formats = answer.ok().and_then(|it| photo::formats(&it.stdout));
+    formats.unwrap_or_default()
+}
+
 /// A library scan running on its own thread, so browsing never waits on a disk.
 pub struct Scan {
     messages: Receiver<Message>,
@@ -1181,6 +1243,8 @@ pub struct Scanned {
     pub thumbnails: Possible,
     /// Where photos were that were read once.
     pub gone: Vec<PathBuf>,
+    /// How many photos are left out, as they cannot be shown on this machine.
+    pub photos_not_shown: usize,
 }
 
 enum Message {
@@ -1213,7 +1277,9 @@ impl Scan {
                     tracing::error!(%error, "photos are read anew");
                     HashMap::new()
                 });
+                let formats = photo_formats();
                 let kept = Kept {
+                    formats: &formats,
                     dates: &known,
                     ahead: &when::ahead,
                     thumbnails: &folder,
@@ -1222,6 +1288,7 @@ impl Scan {
                     let _ = sender.send(Message::Begin(kind));
                 });
                 let (library, covers) = covers::fill(&found.library, &covers);
+                let photos_not_shown = found.photos_not_shown;
                 let gone = dates::gone(&known, &found.photos, &roots.photos);
                 let thumbnails = Possible::of(&found.photos, &folder);
                 let unread = found.photos.iter().filter(|photo| !photo.is_read);
@@ -1241,6 +1308,7 @@ impl Scan {
                     unread,
                     thumbnails,
                     gone,
+                    photos_not_shown,
                 })));
                 // Nobody waits for that.
                 thumbnails::remove_outdated(&folder, &found.photos, &outdated);

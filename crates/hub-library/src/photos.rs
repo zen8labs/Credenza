@@ -28,6 +28,18 @@ pub struct Kept<'a> {
     pub ahead: &'a dyn Fn(i64) -> i64,
     /// The folder with small pictures of them.
     pub thumbnails: &'a Path,
+    /// What the names of those end in that can be shown on this machine.
+    pub formats: &'a [String],
+}
+
+/// What a scan found of photos.
+#[derive(Default)]
+pub(crate) struct Found {
+    pub items: Vec<LibraryItem>,
+    /// The files of these, in the same order.
+    pub photos: Vec<Photo>,
+    /// How many are left out, as they cannot be shown.
+    pub not_shown: usize,
 }
 
 /// The file of a photo that a scan found.
@@ -53,8 +65,8 @@ pub(crate) fn scan(
     not: &[PathBuf],
     kept: &Kept<'_>,
     about: &mut About,
-) -> (Vec<LibraryItem>, Vec<Photo>) {
-    let (mut items, mut photos) = (Vec::new(), Vec::new());
+) -> Found {
+    let (mut items, mut photos, mut not_shown) = (Vec::new(), Vec::new(), 0);
     // Of two directories one can be in the other.
     let mut seen = HashSet::new();
     for root in roots {
@@ -68,6 +80,10 @@ pub(crate) fn scan(
             for path in files.iter().filter(|path| is_photo(path)) {
                 let id = ItemId::for_content(ContentKind::Photo, path);
                 if !seen.insert(id) {
+                    continue;
+                }
+                if !kept.formats.contains(&extension(path)) {
+                    not_shown += 1;
                     continue;
                 }
                 let stamp = match fs.stamp(path) {
@@ -112,7 +128,11 @@ pub(crate) fn scan(
             }
         });
     }
-    (items, photos)
+    Found {
+        items,
+        photos,
+        not_shown,
+    }
 }
 
 /// Where in `folder` the small picture is of the photo `id` as it is by its `stamp`.
@@ -189,18 +209,19 @@ mod tests {
         photo
     }
 
-    fn scan_with(fs: &MemoryFs, known: &HashMap<PathBuf, Dated>) -> (Vec<LibraryItem>, Vec<Photo>) {
+    fn scan_with(fs: &MemoryFs, known: &HashMap<PathBuf, Dated>) -> Found {
         let kept = Kept {
             dates: known,
             ahead: &|_| 7 * 3600,
             thumbnails: Path::new("/small"),
+            formats: &["jpg", "jpeg", "webp"].map(String::from),
         };
         let not = ["/p/Credenza".into()];
         scan(fs, &["/p".into()], &not, &kept, &mut About::default())
     }
 
     fn summary(fs: &MemoryFs, known: &HashMap<PathBuf, Dated>) -> Vec<String> {
-        let (items, _) = scan_with(fs, known);
+        let items = scan_with(fs, known).items;
         let items = items.iter().map(|item| match &item.details {
             ItemDetails::Photo { album, taken } => format!(
                 "{} | {} | {}",
@@ -251,7 +272,7 @@ mod tests {
         assert!(date_of(known(1, read)).ends_with("| 20240612061007"));
         assert!(date_of(known(0, None)).ends_with("| 20240612061007"));
 
-        let is_read = |known: HashMap<_, _>| scan_with(&fs, &known).1[0].is_read;
+        let is_read = |known: HashMap<_, _>| scan_with(&fs, &known).photos[0].is_read;
         assert!(is_read(known(0, None)));
         assert!(!is_read(known(1, read)));
     }
@@ -265,8 +286,9 @@ mod tests {
             dates: &known,
             ahead: &|_| 0,
             thumbnails: Path::new("/small"),
+            formats: &["jpg", "jpeg", "webp"].map(String::from),
         };
-        let (items, photos) = scan(&fs, &["/p".into()], &[], &kept, &mut about);
+        let Found { items, photos, .. } = scan(&fs, &["/p".into()], &[], &kept, &mut about);
         assert_eq!(items.len(), 3);
         let about = about.into_groups();
         let cover = &about[&Group::Photos("Trip".into())].cover;
@@ -289,6 +311,14 @@ mod tests {
     }
 
     #[test]
+    fn photos_that_cannot_be_shown_are_only_counted() {
+        let fs = MemoryFs::empty_files(&["/p/a.jpg", "/p/b.HEIC", "/p/c.heic", "/p/d.txt"]);
+        let found = scan_with(&fs, &HashMap::new());
+        assert_eq!((found.items.len(), found.photos.len()), (1, 1));
+        assert_eq!(found.not_shown, 2);
+    }
+
+    #[test]
     fn a_photo_in_two_roots_is_one() {
         let fs = MemoryFs::empty_files(&["/p/Trip/a.jpg"]);
         let known = HashMap::new();
@@ -296,9 +326,10 @@ mod tests {
             dates: &known,
             ahead: &|_| 0,
             thumbnails: Path::new("/small"),
+            formats: &["jpg", "jpeg", "webp"].map(String::from),
         };
         let roots = ["/p".into(), "/p/Trip".into()];
-        let (items, photos) = scan(&fs, &roots, &[], &kept, &mut About::default());
+        let Found { items, photos, .. } = scan(&fs, &roots, &[], &kept, &mut About::default());
         assert_eq!((items.len(), photos.len()), (1, 1));
     }
 

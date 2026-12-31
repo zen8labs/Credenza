@@ -124,6 +124,16 @@ pub enum Which {
 }
 
 impl Which {
+    /// What finds what is in it, if that is always there and has nothing but photos.
+    pub(crate) fn photos(&self) -> Option<Query> {
+        let photos = Query::kind(Some(ContentKind::Photo));
+        match self {
+            Self::All(ContentKind::Photo) => Some(photos),
+            Self::Favorites(ContentKind::Photo) => Some(photos.only_favorites(true)),
+            _ => None,
+        }
+    }
+
     /// The one that `query` lists, if it is one as such.
     pub(crate) fn of(query: &Query) -> Option<Self> {
         if let Some(group) = query.group_filter() {

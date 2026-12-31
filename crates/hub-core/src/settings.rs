@@ -63,7 +63,8 @@ use crate::network::{Network, NetworkRequest, WifiId};
 use crate::output::{Output, SystemSound};
 use crate::pc::PcGame;
 use crate::player::{
-    ComicSettings, Core, GameSettings, Installed, MusicSettings, Players, Scope, VideoSettings,
+    ComicSettings, Core, GameSettings, Installed, Mode, MusicSettings, Players, Scope,
+    VideoSettings,
 };
 use crate::system::System;
 use crate::system_update::{SystemUpdate, UpdateRequest};
@@ -153,6 +154,8 @@ pub struct Preferences {
     pub cores: Vec<Core>,
     /// The emulators besides the RetroArch that comes with Hub.
     pub emulators: Vec<Emulator>,
+    /// How many photos are left out, as they cannot be shown on this machine.
+    pub photos_not_shown: usize,
     /// Whether H.264 is played by the codec of Cisco. Nothing if this machine has one of its own.
     pub codec: Option<bool>,
     /// How it is with the browser that comes with Hub, if there is one for this machine.
@@ -430,6 +433,8 @@ pub enum SettingsRequest {
     /// Show comics like this. There are several scopes where a collection is several that were
     /// given the same name.
     Comic(Vec<Scope>, ComicSettings),
+    /// Have photos on so much of the screen.
+    PhotoMode(Option<Mode>),
     /// Play music like this. The same goes for the scopes.
     Listening(Vec<Scope>, MusicSettings),
     /// Play videos like this. The same goes for the scopes.
@@ -475,6 +480,8 @@ pub(crate) enum Outcome {
         /// Whether from its beginning, wherever it was left.
         anew: bool,
     },
+    /// The photos that the menu is about are to be shown one after the other.
+    Slideshow,
     /// What the menu is about is to be a favorite, or no longer.
     Favorite,
     /// What the menu is about is to be added to the music that plays.
@@ -670,6 +677,8 @@ enum Action {
     Start {
         anew: bool,
     },
+    /// Shows the photos that the menu is about one after the other.
+    Slideshow,
     /// Leaves what can be set up at the first start.
     EndFirstStart,
     /// Marks what the menu is about as a favorite, or no longer.
@@ -1285,6 +1294,7 @@ impl SettingsPages {
             Action::Request(request) => Outcome::Request(request),
             Action::Nothing => Outcome::Handled,
             Action::Start { anew } => Outcome::Start { anew },
+            Action::Slideshow => Outcome::Slideshow,
             Action::EndFirstStart => self.end_first_start(),
             Action::Favorite => Outcome::Favorite,
             Action::Add(place) => {

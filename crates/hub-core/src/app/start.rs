@@ -4,9 +4,9 @@ use crate::conditions::Status;
 use crate::edits::Target;
 use crate::library::{ContentKind, ItemId, LibraryItem};
 use crate::player::scopes_of;
-use crate::query::Group;
+use crate::query::{Group, Query};
 
-use super::{AppState, Effect};
+use super::{AppState, Effect, Slides};
 
 /// What there is to do about an item, or whatever a collection goes on with.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -97,6 +97,20 @@ impl AppState {
     fn is_heard_as_one(&self, group: &Group) -> bool {
         let collection = self.catalog.get(group, None);
         collection.is_some_and(|collection| collection.kind == Some(ContentKind::Music))
+    }
+
+    /// The photos that the open menu is about, or that are around the one that it is about.
+    pub(super) fn menu_slides(&self) -> Option<Slides> {
+        if let Some(which) = self.settings.menu_fixed() {
+            return which.photos().map(Slides::Of);
+        }
+        Some(match self.settings.menu_target()? {
+            Target::Item(id) => Slides::From(*id),
+            Target::Groups(groups) => {
+                let shown = self.names.shown(groups.first()?);
+                Slides::Of(Query::group(shown))
+            }
+        })
     }
 
     /// Starts `target`: from its beginning if it is to be `anew`, and else where it was left.

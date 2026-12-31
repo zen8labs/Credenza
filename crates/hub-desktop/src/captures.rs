@@ -292,7 +292,7 @@ impl Captures {
     /// Plays the sound for `cue`, even while a player has the speakers.
     fn play(&self, cue: Cue) {
         let sounds = self.session.sounds();
-        let is_away = self.session.is_playing();
+        let is_away = sounds.is_released();
         if is_away {
             sounds.restore();
         }

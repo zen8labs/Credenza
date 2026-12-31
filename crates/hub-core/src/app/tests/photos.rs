@@ -90,9 +90,16 @@ fn photos_have_no_player_genre_or_rating() {
     press(&mut app, &[PrevTab, PrevTab, Confirm, Menu]);
     let settings = app.view().settings.unwrap();
     let rows = settings.sections.iter().map(|row| &*row.label);
-    let expected = ["Open", "Details", "Favorite", "Add to collection", "Hide"];
+    let expected = [
+        "Open",
+        "Slideshow",
+        "Details",
+        "Favorite",
+        "Add to collection",
+        "Hide",
+    ];
     assert_eq!(rows.collect::<Vec<_>>(), expected);
-    press(&mut app, &[Down, Confirm]);
+    press(&mut app, &[Down, Down, Confirm]);
     let rows = listed(&app).into_iter().map(|row| row.label);
     assert_eq!(rows.collect::<Vec<_>>(), ["Title", "Description"]);
 
@@ -165,4 +172,25 @@ fn a_photo_opens_with_those_around_it_and_focus_goes_along() {
     // One that is not there leaves focus where it is.
     app.go_to(id(&app, "DSC2"));
     assert_eq!(focused_title(&app), "IMG_1");
+}
+
+#[test]
+fn a_slideshow_is_of_what_the_menu_is_about() {
+    let mut app = photos();
+    let mut slides = |keys: &[NavInput]| {
+        let Some(Effect::Slideshow(slides)) = press(&mut app, keys) else {
+            panic!("no slideshow");
+        };
+        assert!(!app.in_menu());
+        let (photos, start) = app.slides(&slides);
+        let names: Vec<_> = photos.iter().map(|photo| &*photo.title).collect();
+        (names.join(" "), start)
+    };
+    // The card with all photos, an album, and a photo in that.
+    let all = "IMG_3 IMG_2 IMG_1 DSC1 DSC2 scan";
+    let on_all = [PrevTab, PrevTab, Menu, Confirm];
+    assert_eq!(slides(&on_all), (all.into(), 0));
+    assert_eq!(slides(&[Right, Menu, Confirm]), ("DSC2 DSC1".into(), 0));
+    let on_photo = [Confirm, Right, Menu, Down, Confirm];
+    assert_eq!(slides(&on_photo), ("DSC2 DSC1".into(), 1));
 }

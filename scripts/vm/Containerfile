@@ -2,7 +2,7 @@ FROM registry.fedoraproject.org/fedora:44
 RUN dnf -y install --setopt=install_weak_deps=False gcc gcc-c++ clang make cmake ninja-build pkgconf-pkg-config git which findutils perl \
   gstreamer1-devel gstreamer1-plugins-base-devel wayland-devel libxkbcommon-devel libxkbcommon-x11-devel fontconfig-devel freetype-devel \
   mesa-libgbm-devel mesa-libEGL-devel mesa-libGLES-devel libdrm-devel systemd-devel alsa-lib-devel pulseaudio-libs-devel pipewire-devel \
-  libinput-devel libseat-devel libX11-devel libXcursor-devel libXi-devel libXrandr-devel libxcb-devel dbus-devel && dnf clean all
+  libinput-devel libseat-devel libheif-devel libX11-devel libXcursor-devel libXi-devel libXrandr-devel libxcb-devel dbus-devel && dnf clean all
 # For vendor/retroarch/build.sh.
 RUN dnf -y install --setopt=install_weak_deps=False mesa-libGL-devel vulkan-loader-devel libXinerama-devel libXext-devel xz-devel bsdtar \
   && dnf clean all

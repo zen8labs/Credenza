@@ -8,16 +8,40 @@ use crate::texts;
 pub enum Row {
     /// The photo, to go to another.
     Photo,
+    Favorite,
     Rotate,
+    Slideshow,
+    Seconds,
+    Shuffle,
+    Repeat,
 }
 
 impl Row {
-    pub const ALL: [Self; 2] = [Self::Photo, Self::Rotate];
+    const ALL: [Self; 7] = [
+        Self::Photo,
+        Self::Favorite,
+        Self::Rotate,
+        Self::Slideshow,
+        Self::Seconds,
+        Self::Shuffle,
+        Self::Repeat,
+    ];
+
+    /// Those there are now. Not everybody keeps favorites.
+    pub fn all(keeps_favorites: bool) -> impl Iterator<Item = Self> {
+        let all = Self::ALL.into_iter();
+        all.filter(move |row| *row != Self::Favorite || keeps_favorites)
+    }
 
     pub fn label(self) -> &'static str {
         match self {
             Row::Photo => texts::PHOTO,
+            Row::Favorite => texts::FAVORITE,
             Row::Rotate => texts::ROTATE,
+            Row::Slideshow => texts::SLIDESHOW,
+            Row::Seconds => texts::TIME_PER_PHOTO,
+            Row::Shuffle => texts::SHUFFLE,
+            Row::Repeat => texts::REPEAT,
         }
     }
 }

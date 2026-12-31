@@ -1,7 +1,7 @@
 //! The window, and what connects it to the photos and the user.
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use hub_input::{Assigned, Combo, Input, InputSource, Key, NavInput, Way};
-use hub_pipe::photo::{Asked, Said};
+use hub_pipe::photo::{Asked, List, Said};
 use hub_pipe::{Heard, Pipe};
 use slint::{
     ComponentHandle, Model, ModelRc, RenderingState, SharedString, Timer, TimerMode, VecModel,
@@ -19,14 +19,17 @@ use crate::menu::{self, Row};
 use crate::options::Options;
 use crate::pictures::{Picture, Pictures};
 use crate::press::{self, Press};
+use crate::store::Store;
 use crate::turn::Turn;
 use crate::viewer::{Placed, Viewer};
-use crate::{Fact, MenuRow, Place, ViewerWindow, files, texts, trial};
+use crate::{Band, Fact, MenuRow, Place, Sign, ViewerWindow, files, texts, trial};
 
 /// How often to look what gamepads do, and how long a frame takes unless it is known.
 const FRAME: Duration = Duration::from_millis(16);
-/// The longest a frame counts for. After a delay, things go on from where they were.
+/// The longest a frame counts for. After a delay, things go on from where they were...
 const MAX_FRAME: Duration = Duration::from_millis(50);
+/// ...but a slideshow goes by the clock, unless nothing was drawn at all.
+const MAX_WAIT: Duration = Duration::from_secs(1);
 
 /// The photos, of which there is at least one.
 struct Open {
@@ -40,11 +43,19 @@ struct Open {
 /// What is on the screen: the numbers of the pictures, 0 for none.
 #[derive(Clone, Copy, PartialEq, Default)]
 struct Shown {
+    /// Of the photo that shows.
     photo: u64,
+    /// Whether that is in the upper of the two layers. The other has the one that fades, so that
+    /// no picture has to get to the graphics card twice.
+    is_over: bool,
     detail: u64,
     /// The photo whose menu shows, and how it is turned.
     facts: Option<(usize, Option<Turn>)>,
 }
+
+/// What the window is laid out for, and how much of that is around decorated photos.
+const SHEET: (f32, f32) = (1280.0, 720.0);
+const AROUND: f32 = 76.0;
 
 pub struct App {
     pub window: ViewerWindow,
@@ -53,8 +64,12 @@ pub struct App {
     input: RefCell<Input>,
     /// To Hub, if that started the viewer, and until the end.
     pipe: RefCell<Option<Pipe>>,
-    /// The photo that Hub was told of.
-    told: Cell<Option<usize>>,
+    /// The photo that Hub was told of, and whether of a slideshow.
+    told: Cell<(Option<usize>, bool)>,
+    /// What stays for the next time.
+    store: Option<Store>,
+    /// Whether photos are in a frame on a wall.
+    decorated: Cell<bool>,
     /// Whether something of Hub is over the window, for which gamepads are.
     aside: Arc<AtomicBool>,
     shown: Cell<Shown>,
@@ -78,11 +93,16 @@ pub fn run(options: Options) -> Result<()> {
     let aside = Arc::new(AtomicBool::new(false));
     if let Some(pipe) = &mut pipe {
         let told = aside.clone();
+        let weak = window.as_weak();
         let hear = move |heard| match heard {
             Heard::Quit => {
                 let _ = slint::quit_event_loop();
             }
             Heard::Asked(Asked::Aside { on }) => told.store(on, Ordering::Relaxed),
+            Heard::Asked(Asked::Decorated { on }) => {
+                // The window may be gone.
+                let _ = weak.upgrade_in_event_loop(move |window| window.invoke_decorate(on));
+            }
         };
         pipe.listen(hear).context("listening to Hub")?;
     }
@@ -93,6 +113,10 @@ pub fn run(options: Options) -> Result<()> {
         input: RefCell::new(Input::scripted(None)),
         pipe: RefCell::new(pipe),
         told: Cell::default(),
+        store: Store::of_user()
+            .inspect_err(|error| tracing::warn!("nothing is remembered: {error:#}"))
+            .ok(),
+        decorated: Cell::new(options.decorated),
         aside,
         shown: Cell::default(),
         last_frame: Cell::default(),
@@ -115,6 +139,9 @@ pub fn run(options: Options) -> Result<()> {
         Some(list) => files::read(list),
         None => files::find(&options.paths),
     })?;
+    if options.slideshow {
+        app.start();
+    }
     app.window.show().context("showing the window")?;
     if trial::is_on() {
         trial::play(app.clone());
@@ -143,6 +170,13 @@ impl App {
         };
         self.window.on_resized(with(App::refresh));
         self.window.on_arrived(with(App::collect));
+        let this = self.this.clone();
+        self.window.on_decorate(move |on| {
+            if let Some(app) = this.upgrade() {
+                app.decorated.set(on);
+                app.refresh();
+            }
+        });
         self.follow_frames();
         self.window.on_back(with(|app| {
             app.input.borrow_mut().click_back();
@@ -207,12 +241,13 @@ impl App {
     }
 
     /// Shows the photos that were `found`, from one of them on, or says that there are none.
-    fn open(&self, found: Result<(Vec<PathBuf>, usize)>) -> Result<()> {
+    fn open(&self, found: Result<List>) -> Result<()> {
         let started = Instant::now();
-        let (paths, at) = found.unwrap_or_else(|error| {
+        let found = found.unwrap_or_else(|error| {
             tracing::error!("{error:#}");
-            Default::default()
+            List::default()
         });
+        let paths = found.photos;
         tracing::info!(photos = paths.len(), "photos found");
         if paths.is_empty() {
             self.window.set_problem(texts::NOTHING.into());
@@ -223,14 +258,27 @@ impl App {
             // The window may be gone.
             let _ = weak.upgrade_in_event_loop(|window| window.invoke_arrived());
         })?;
+        let mut viewer = Viewer::new(paths.len(), found.start, self.screen());
+        viewer.set_favorites(found.favorites.map(|places| places.into_iter().collect()));
+        if let Some(store) = &self.store {
+            viewer.set_choices(store.choices());
+        }
         self.open.replace(Some(Open {
-            viewer: Viewer::new(paths.len(), at, self.screen()),
+            viewer,
             paths,
             pictures,
             asked: Some(started),
         }));
         self.refresh();
         Ok(())
+    }
+
+    /// Begins a slideshow.
+    fn start(&self) {
+        if let Some(open) = &mut *self.open.borrow_mut() {
+            open.viewer.start();
+        }
+        self.refresh();
     }
 
     /// Reads gamepads from now on. `mappings` has what the user said about some.
@@ -359,6 +407,8 @@ impl App {
         let leaves = match &mut *self.open.borrow_mut() {
             Some(open) => {
                 let before = open.viewer.at();
+                let choices = open.viewer.choices();
+                let favorite = open.viewer.is_favorite();
                 let leaves = if repeated {
                     open.viewer.repeat(press)
                 } else {
@@ -366,6 +416,16 @@ impl App {
                 };
                 if open.viewer.at() != before {
                     open.asked = Some(Instant::now());
+                } else if let Some(on) = open.viewer.is_favorite()
+                    && favorite != Some(on)
+                {
+                    self.mark(&open.paths[before], on);
+                }
+                if let Some(store) = &self.store
+                    && open.viewer.choices() != choices
+                    && let Err(error) = store.save(open.viewer.choices())
+                {
+                    tracing::error!("nothing is remembered: {error:#}");
                 }
                 leaves
             }
@@ -379,16 +439,54 @@ impl App {
         }
     }
 
+    /// Tells Hub that the photo at `path` is a favorite, or none any more, and shows that.
+    fn mark(&self, path: &Path, on: bool) {
+        if let Some(pipe) = &*self.pipe.borrow() {
+            let path = path.into();
+            pipe.say(&Said::Marked { path, on });
+        }
+        self.sign(if on { Sign::Favorite } else { Sign::NoFavorite });
+    }
+
+    /// Shows a `sign` for a moment.
+    fn sign(&self, sign: Sign) {
+        self.window.set_sign(sign);
+        self.window
+            .set_signs(self.window.get_signs().wrapping_add(1));
+    }
+
     pub fn quit(&self) {
         self.done.set(true);
         let _ = slint::quit_event_loop();
     }
 
-    /// The size of the window, in pixels.
-    fn screen(&self) -> (f32, f32) {
+    /// Where photos are in the window, in pixels: everywhere, unless they are decorated.
+    fn area(&self) -> Place {
         let size = self.window.window().size();
         // There is none before the window is open.
-        (size.width.max(1) as f32, size.height.max(1) as f32)
+        let (width, height) = (size.width.max(1) as f32, size.height.max(1) as f32);
+        let whole = Place {
+            x: 0.0,
+            y: 0.0,
+            width,
+            height,
+        };
+        if !self.decorated.get() {
+            return whole;
+        }
+        let around = (AROUND * (width / SHEET.0).min(height / SHEET.1)).round();
+        Place {
+            x: around,
+            y: around,
+            width: (width - 2.0 * around).max(1.0),
+            height: (height - 2.0 * around).max(1.0),
+        }
+    }
+
+    /// How much room there is for photos, in pixels.
+    fn screen(&self) -> (f32, f32) {
+        let area = self.area();
+        (area.width, area.height)
     }
 
     /// Takes in photos that were made.
@@ -407,13 +505,15 @@ impl App {
         self.open
             .borrow()
             .as_ref()
-            .is_none_or(|open| open.pictures.is_ready(&open.viewer) && !open.viewer.is_moving())
+            .is_none_or(|open| open.pictures.is_ready(&open.viewer) && !open.viewer.is_settling())
     }
 
     /// Shows everything as it is now.
     fn refresh(&self) {
         let mut open = self.open.borrow_mut();
         let Some(open) = &mut *open else { return };
+        self.window.set_area(self.area());
+        self.window.set_decorated(self.decorated.get());
         open.viewer.set_screen(self.screen());
         open.pictures.want(&open.viewer);
         self.tell(open);
@@ -429,10 +529,20 @@ impl App {
     /// Tells Hub which photo shows, if that is another one.
     fn tell(&self, open: &Open) {
         let at = open.viewer.at();
-        if self.told.replace(Some(at)) != Some(at)
-            && let (Some(pipe), Some(path)) = (&*self.pipe.borrow(), open.paths.get(at))
+        let on = open.viewer.is_running();
+        let (told, told_on) = self.told.replace((Some(at), on));
+        if told_on != on {
+            self.sign(if on { Sign::Play } else { Sign::Pause });
+        }
+        let pipe = self.pipe.borrow();
+        let Some(pipe) = &*pipe else { return };
+        if told != Some(at)
+            && let Some(path) = open.paths.get(at)
         {
             pipe.say(&Said::Showing { path: path.clone() });
+        }
+        if told_on != on {
+            pipe.say(&Said::Slideshow { on });
         }
     }
 
@@ -480,11 +590,83 @@ impl App {
         }
         let now = Instant::now();
         let last = self.last_frame.replace(Some(now));
-        let time = last.map_or(FRAME, |last| now - last).min(MAX_FRAME);
+        let time = last.map_or(FRAME, |last| now - last);
         if let Some(open) = &mut *self.open.borrow_mut() {
-            open.viewer.tick(time.as_secs_f32(), self.held());
+            let frame = time.min(MAX_FRAME).as_secs_f32();
+            open.viewer.tick(frame, self.held());
+            let is_held = self.aside.load(Ordering::Relaxed);
+            let time = time.min(MAX_WAIT).as_secs_f32();
+            open.viewer.play(time, is_held);
+            self.go_ahead(open);
         }
         self.refresh();
+    }
+
+    /// Has the next photo of the slideshow fade in, once it is time and it is there.
+    fn go_ahead(&self, open: &mut Open) {
+        let (viewer, pictures) = (&mut open.viewer, &open.pictures);
+        while let Some(broken) = viewer.upcoming().filter(|next| pictures.is_broken(*next)) {
+            viewer.leave_out(broken);
+        }
+        let next = viewer.upcoming();
+        if viewer.is_due() && next.is_none_or(|next| pictures.has(viewer, next)) {
+            viewer.go_ahead();
+            if viewer.fading().is_some() {
+                let mut shown = self.shown.get();
+                shown.is_over ^= true;
+                shown.photo = 0;
+                self.shown.set(shown);
+            }
+        }
+    }
+
+    /// Has a layer show these bands.
+    fn set_layer(&self, is_over: bool, bands: ModelRc<Band>) {
+        if is_over {
+            self.window.set_over(bands);
+        } else {
+            self.window.set_photo(bands);
+        }
+    }
+
+    /// Puts what a layer shows in its place, and the frame around that.
+    fn set_layer_place(&self, is_over: bool, placed: Option<(Placed, Placed)>) {
+        let (place, frame) = placed
+            .map(|(at, frame)| (place(at), place(frame)))
+            .unwrap_or_default();
+        if is_over {
+            self.window.set_over_place(place);
+            self.window.set_over_frame(frame);
+        } else {
+            self.window.set_photo_place(place);
+            self.window.set_photo_frame(frame);
+        }
+    }
+
+    fn set_layer_ground(&self, is_over: bool, [red, green, blue]: hub_colors::Color) {
+        let ground = slint::Color::from_rgb_f32(red, green, blue);
+        if is_over {
+            self.window.set_over_ground(ground);
+        } else {
+            self.window.set_photo_ground(ground);
+        }
+    }
+
+    /// Shows the photo that fades, if one does.
+    fn show_fading(&self, viewer: &Viewer) {
+        let is_over = self.shown.get().is_over;
+        let fading = viewer.fading();
+        let share = fading.map_or(1.0, |(_, share)| share);
+        // The upper layer hides the other one, so that together they are as bright as one.
+        self.window
+            .set_over_share(if is_over { share } else { 1.0 - share });
+        match fading {
+            Some((placed, _)) => self.set_layer_place(!is_over, placed),
+            None => {
+                self.set_layer(!is_over, ModelRc::default());
+                self.set_layer_place(!is_over, None);
+            }
+        }
     }
 
     fn show_photo(&self, open: &mut Open) {
@@ -495,6 +677,7 @@ impl App {
             asked,
         } = open;
         let at = viewer.at();
+        self.show_fading(viewer);
         let picture = pictures.picture(viewer);
         let is_broken = pictures.is_broken(at);
         if picture.is_none() && !is_broken {
@@ -511,9 +694,8 @@ impl App {
         };
         self.window.set_problem(problem.into());
         let placed = viewer.placed().filter(|_| !is_broken);
-        self.window
-            .set_photo_place(placed.map(place).unwrap_or_default());
         let mut shown = self.shown.get();
+        self.set_layer_place(shown.is_over, placed.zip(viewer.frame()));
         let bands = |picture: Option<&Picture>| {
             let bands = picture.map(|picture| picture.bands.clone());
             ModelRc::new(VecModel::from(bands.unwrap_or_default()))
@@ -521,7 +703,10 @@ impl App {
         let number = |picture: Option<&Picture>| picture.map_or(0, |picture| picture.number);
         if shown.photo != number(picture) {
             shown.photo = number(picture);
-            self.window.set_photo(bands(picture));
+            self.set_layer(shown.is_over, bands(picture));
+            if let Some(picture) = picture {
+                self.set_layer_ground(shown.is_over, picture.ground);
+            }
         }
         let detail = pictures.detail(viewer);
         if shown.detail != number(detail) {
@@ -555,16 +740,22 @@ impl App {
             .set_place(texts::place(at, viewer.count()).into());
         self.window
             .set_share((at + 1) as f32 / viewer.count() as f32);
-        let rows = Row::ALL.into_iter().map(|row| MenuRow {
+        let choices = viewer.choices();
+        let rows = viewer.rows().map(|row| MenuRow {
             label: row.label().into(),
             value: match row {
                 Row::Photo => SharedString::default(),
+                Row::Favorite => texts::on_or_off(viewer.is_favorite() == Some(true)).into(),
                 Row::Rotate => texts::quarters(viewer.quarters()).into(),
+                Row::Slideshow => texts::on_or_off(viewer.is_running()).into(),
+                Row::Seconds => texts::seconds(choices.seconds).into(),
+                Row::Shuffle => texts::on_or_off(choices.shuffle).into(),
+                Row::Repeat => texts::on_or_off(choices.repeat).into(),
             },
         });
         // The same rows stay, with other values: a click is on one of these.
         let old = self.window.get_menu_rows();
-        if old.row_count() == Row::ALL.len() {
+        if old.row_count() == viewer.rows().count() {
             for (index, row) in rows.enumerate() {
                 if old.row_data(index).as_ref() != Some(&row) {
                     old.set_row_data(index, row);

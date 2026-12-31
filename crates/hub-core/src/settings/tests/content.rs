@@ -177,6 +177,22 @@ fn what_a_theme_lets_users_change_has_a_control_of_its_kind() {
 }
 
 #[test]
+fn photos_that_cannot_be_shown_are_counted_in_the_settings_for_photos() {
+    let last = |photos_not_shown| {
+        let mut pages = pages(Preferences {
+            photos_not_shown,
+            ..preferences()
+        });
+        open(&mut pages, &["Photos"]);
+        pages.view().rows.last().unwrap().clone()
+    };
+    let row = last(12);
+    let shown = (&*row.label, &*row.value);
+    assert_eq!(shown, ("Photos that cannot be shown", "12"));
+    assert_ne!(last(0).label, row.label);
+}
+
+#[test]
 fn the_codec_of_cisco_can_be_turned_off_where_its_name_is_read() {
     let row = |codec| {
         let mut pages = pages(Preferences {

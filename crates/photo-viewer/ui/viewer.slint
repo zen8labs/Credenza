@@ -28,6 +28,14 @@ export struct Fact {
     value: string,
 }
 
+// What there is a sign for: the slideshow, and the favorites.
+export enum Sign {
+    play,
+    pause,
+    favorite,
+    no-favorite,
+}
+
 // Everything is laid out for a screen of 1280x720 and as much larger as the screen is.
 global Unit {
     in-out property <length> u: 1px;
@@ -51,11 +59,14 @@ component Click inherits TouchArea {
 
 component Shown inherits Rectangle {
     in property <Place> at;
+    // Where what it is in begins.
+    in property <float> left;
+    in property <float> top;
     in property <[Band]> bands;
 
     visible: root.at.width > 0;
-    x: root.at.x * 1phx;
-    y: root.at.y * 1phx;
+    x: (root.at.x - root.left) * 1phx;
+    y: (root.at.y - root.top) * 1phx;
     width: root.at.width * 1phx;
     height: root.at.height * 1phx;
 
@@ -65,6 +76,56 @@ component Shown inherits Rectangle {
         height: band.height * parent.height;
         source: band.image;
         image-fit: fill;
+    }
+}
+
+// A photo in its place on a wall, if it is decorated, and on black otherwise.
+component Layer inherits Rectangle {
+    in property <Place> area;
+    in property <Place> at;
+    in property <Place> frame;
+    in property <[Band]> bands;
+    // A part of the photo in detail.
+    in property <Place> detail-at;
+    in property <[Band]> detail;
+    in property <bool> decorated;
+    in property <color> ground;
+
+    background: root.decorated ? @radial-gradient(circle, root.ground.brighter(0.7) 0%, root.ground 55%, root.ground.darker(0.6) 100%) : black;
+
+    if root.decorated && root.frame.width > 0: Rectangle {
+        property <length> mat: 18 * Unit.u;
+        property <length> border: 9 * Unit.u;
+        x: (root.area.x + root.frame.x) * 1phx - self.mat - self.border;
+        y: (root.area.y + root.frame.y) * 1phx - self.mat - self.border;
+        width: root.frame.width * 1phx + 2 * (self.mat + self.border);
+        height: root.frame.height * 1phx + 2 * (self.mat + self.border);
+        border-width: self.border;
+        border-color: #17130f;
+        background: #f3efe6;
+        drop-shadow-blur: 30 * Unit.u;
+        drop-shadow-offset-y: 12 * Unit.u;
+        drop-shadow-color: #000000a0;
+    }
+    Rectangle {
+        x: root.decorated ? (root.area.x + root.frame.x) * 1phx : 0px;
+        y: root.decorated ? (root.area.y + root.frame.y) * 1phx : 0px;
+        width: root.decorated ? root.frame.width * 1phx : root.width;
+        height: root.decorated ? root.frame.height * 1phx : root.height;
+        clip: root.decorated;
+
+        Shown {
+            left: root.decorated ? root.frame.x : 0;
+            top: root.decorated ? root.frame.y : 0;
+            at: root.at;
+            bands: root.bands;
+        }
+        Shown {
+            left: root.decorated ? root.frame.x : 0;
+            top: root.decorated ? root.frame.y : 0;
+            at: root.detail-at;
+            bands: root.detail;
+        }
     }
 }
 
@@ -154,8 +215,24 @@ export component ViewerWindow inherits Window {
     // leaves the pictures alone.
     in property <[Band]> photo;
     in property <Place> photo-place;
+    in property <Place> photo-frame;
+    in property <color> photo-ground;
     in property <[Band]> detail;
     in property <Place> detail-place;
+    // The same photo, or another one that it fades into or from. This layer hides the one below by
+    // so much.
+    in property <[Band]> over;
+    in property <Place> over-place;
+    in property <Place> over-frame;
+    in property <color> over-ground;
+    in property <float> over-share;
+    // Whether photos are in frames on a wall, and what they have of the window, in pixels.
+    in property <bool> decorated;
+    in property <Place> area;
+    callback decorate(bool);
+    // What was just done, which shows for a moment whenever `signs` changes.
+    in property <Sign> sign;
+    in-out property <int> signs;
     // Said instead of a photo.
     in property <string> problem;
 
@@ -230,13 +307,28 @@ export component ViewerWindow inherits Window {
         }
     }
 
-    Shown {
+    Layer {
+        area: root.area;
+        decorated: root.decorated;
         at: root.photo-place;
+        frame: root.photo-frame;
+        ground: root.photo-ground;
         bands: root.photo;
+        // Of the layer that shows.
+        detail-at: root.detail-place;
+        detail: root.detail;
     }
-    Shown {
-        at: root.detail-place;
-        bands: root.detail;
+    Layer {
+        visible: root.over-share > 0;
+        opacity: root.over-share;
+        area: root.area;
+        decorated: root.decorated;
+        at: root.over-place;
+        frame: root.over-frame;
+        ground: root.over-ground;
+        bands: root.over;
+        detail-at: root.detail-place;
+        detail: root.detail;
     }
 
     if root.problem != "": Label {
@@ -286,6 +378,38 @@ export component ViewerWindow inherits Window {
         scroll-event(event) => {
             root.wheel(event.delta-x, event.delta-y);
             accept
+        }
+    }
+
+    changed signs => {
+        sign.shown = true;
+        sign-timer.restart();
+    }
+    sign-timer := Timer {
+        interval: 700ms;
+        running: sign.shown;
+        triggered => { sign.shown = false; }
+    }
+    sign := Rectangle {
+        in-out property <bool> shown;
+        width: 112 * Unit.u;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: #000000a0;
+        opacity: self.shown ? 1 : 0;
+        animate opacity { duration: 250ms; }
+
+        Path {
+            width: 40 * Unit.u;
+            height: self.width;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            fill: root.sign == Sign.no-favorite ? transparent : #f2f2f2;
+            stroke: #f2f2f2;
+            stroke-width: root.sign == Sign.no-favorite ? 3 * Unit.u : 0;
+            commands: root.sign == Sign.play ? "M 5 2 L 22 12 L 5 22 Z"
+                : root.sign == Sign.pause ? "M 4 2 H 9 V 22 H 4 Z M 15 2 H 20 V 22 H 15 Z"
+                : "M12 21 C5 15.5 2 12 2 8.3 A5.3 5.3 0 0 1 12 6 A5.3 5.3 0 0 1 22 8.3 C22 12 19 15.5 12 21 Z";
         }
     }
 

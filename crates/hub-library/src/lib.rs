@@ -49,6 +49,8 @@ pub struct Scanned {
     pub library: Library,
     /// What there is to know about the files of its photos.
     pub photos: Vec<Photo>,
+    /// How many photos are left out, as they cannot be shown on this machine.
+    pub photos_not_shown: usize,
 }
 
 /// Scans every directory in `roots` into a library.
@@ -82,13 +84,17 @@ pub fn scan(
     begin(ContentKind::Comic);
     items.extend(comics::scan(fs, &roots.comics, &mut about));
     begin(ContentKind::Photo);
-    let (found, photos) = photos::scan(fs, &roots.photos, &roots.not_photos, kept, &mut about);
-    items.extend(found);
+    let found = photos::scan(fs, &roots.photos, &roots.not_photos, kept, &mut about);
+    items.extend(found.items);
 
     let mut seen = HashSet::new();
     items.retain(|item| seen.insert(item.id));
     let library = Library::from_items(items)
         .with_playlists(playlists)
         .with_about(about.into_groups());
-    Scanned { library, photos }
+    Scanned {
+        library,
+        photos: found.photos,
+        photos_not_shown: found.not_shown,
+    }
 }

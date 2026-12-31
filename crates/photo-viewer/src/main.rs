@@ -2,7 +2,7 @@
 //! (ADR-0114).
 //!
 //! A program of its own, which Hub starts like any other player. [`files`] finds the photos,
-//! [`photo`] reads one, [`viewer`] knows which one shows and where, [`pictures`] makes what is on
+//! [`photo`] reads one, with [`heif`] for some, [`viewer`] knows which one shows and where, [`slides`] which one is next, [`pictures`] makes what is on
 //! the screen, and [`app`] connects them to the window. [`thumbnails`] is for Hub, which opens no
 //! photos itself.
 
@@ -11,11 +11,14 @@
 
 mod app;
 mod files;
+mod heif;
 mod menu;
 mod options;
 mod photo;
 mod pictures;
 mod press;
+mod slides;
+mod store;
 #[cfg(test)]
 mod testing;
 mod texts;
@@ -29,7 +32,7 @@ mod viewer;
 mod window {
     slint::include_modules!();
 }
-use window::{Band, Fact, MenuRow, Place, ViewerWindow};
+use window::{Band, Fact, MenuRow, Place, Sign, ViewerWindow};
 
 use anyhow::Result;
 use options::{Options, USAGE};
@@ -44,6 +47,11 @@ fn main() -> Result<()> {
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     if arguments.iter().any(|argument| argument == "--help") {
         println!("{USAGE}");
+        return Ok(());
+    }
+    if arguments == ["formats"] {
+        let extensions: Vec<_> = heif::extensions().collect();
+        println!("{}", serde_json::to_string(&extensions)?);
         return Ok(());
     }
     if arguments == ["thumbnails"] {

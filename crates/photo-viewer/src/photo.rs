@@ -9,8 +9,10 @@ use anyhow::{Context, Result, ensure};
 use exif::{Exif, In, Tag, Value};
 use hub_picture::{Region, Resizer, scale};
 use image::{DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage};
+use libheif_rs::ColorPrimaries;
 use moxcms::{ColorProfile, Layout, TransformExecutor, TransformOptions};
 
+use crate::heif::{self, Heif};
 use crate::texts;
 use crate::turn::Turn;
 
@@ -42,16 +44,51 @@ pub struct About {
 /// The pixels of a photo as they are in the file, and what makes its colors those of a screen.
 pub struct Decoded {
     pub pixels: RgbImage,
-    colors: Option<Arc<dyn TransformExecutor<u8> + Send + Sync>>,
+    colors: Option<Colors>,
+}
+
+type Colors = Arc<dyn TransformExecutor<u8> + Send + Sync>;
+
+/// A photo that is not decoded yet.
+enum Opened {
+    Plain(Box<dyn ImageDecoder>),
+    Heif(Heif),
+}
+
+impl Opened {
+    fn size(&self) -> (u32, u32) {
+        match self {
+            Self::Plain(decoder) => decoder.dimensions(),
+            Self::Heif(heif) => heif.size(),
+        }
+    }
+
+    /// How much memory it takes once it is decoded.
+    fn bytes(&self) -> u64 {
+        match self {
+            Self::Plain(decoder) => decoder.total_bytes(),
+            Self::Heif(heif) => {
+                let (width, height) = heif.size();
+                u64::from(width) * u64::from(height) * 3
+            }
+        }
+    }
 }
 
 /// Reads what the photo at `path` says about itself.
 pub fn look(path: &Path) -> Result<Facts> {
-    let mut decoder = open(path)?;
-    let exif = decoder.exif_metadata().ok().flatten().and_then(parse);
+    let (size, exif, is_upright) = match open(path)? {
+        Opened::Plain(mut decoder) => {
+            let exif = decoder.exif_metadata().ok().flatten();
+            (decoder.dimensions(), exif, false)
+        }
+        Opened::Heif(heif) => (heif.size(), heif.exif(), heif.is_upright),
+    };
+    let exif = exif.and_then(parse);
+    let turned = exif.as_ref().filter(|_| !is_upright);
     Ok(Facts {
-        size: decoder.dimensions(),
-        turn: exif.as_ref().map(turn).unwrap_or_default(),
+        size,
+        turn: turned.map(turn).unwrap_or_default(),
         about: exif.as_ref().map(about).unwrap_or_default(),
     })
 }
@@ -60,20 +97,29 @@ pub fn look(path: &Path) -> Result<Facts> {
 pub fn decode(path: &Path) -> Result<Decoded> {
     // Two of these at once would take more memory than there may be.
     static ONE_LARGE: Mutex<()> = Mutex::new(());
-    let mut decoder = open(path)?;
-    let is_large = decoder.total_bytes() > LARGE;
+    let opened = open(path)?;
+    let is_large = opened.bytes() > LARGE;
     let _alone = is_large.then(|| ONE_LARGE.lock().unwrap_or_else(PoisonError::into_inner));
-    let profile = decoder.icc_profile().ok().flatten();
-    let image = DynamicImage::from_decoder(decoder)?;
+    let (image, colors) = match opened {
+        Opened::Plain(mut decoder) => {
+            let profile = decoder.icc_profile().ok().flatten();
+            let colors = profile.as_deref().and_then(colors);
+            (DynamicImage::from_decoder(decoder)?, colors)
+        }
+        Opened::Heif(heif) => {
+            let colors = match heif.profile() {
+                Some(profile) => colors(&profile),
+                None => heif.primaries().and_then(colors_of),
+            };
+            (heif.decode()?, colors)
+        }
+    };
     let pixels = if image.color().has_alpha() {
         on_black(&image)?
     } else {
         image.into_rgb8()
     };
-    Ok(Decoded {
-        pixels,
-        colors: profile.as_deref().and_then(colors),
-    })
+    Ok(Decoded { pixels, colors })
 }
 
 impl Decoded {
@@ -105,22 +151,29 @@ impl Decoded {
     }
 }
 
-fn open(path: &Path) -> Result<impl ImageDecoder + use<>> {
-    let file = BufReader::new(File::open(path)?);
+fn open(path: &Path) -> Result<Opened> {
+    let mut file = BufReader::new(File::open(path)?);
+    let opened = match heif::is_heif(&mut file)? {
+        true => Opened::Heif(Heif::open(path)?),
+        false => Opened::Plain(plain(file)?),
+    };
+    let (width, height) = opened.size();
+    ensure!(width > 0 && height > 0, "it is empty");
+    ensure!(
+        width <= MAX_SIDE && height <= MAX_SIDE && opened.bytes() <= MAX_DECODED_BYTES,
+        "it is too large"
+    );
+    Ok(opened)
+}
+
+fn plain(file: BufReader<File>) -> Result<Box<dyn ImageDecoder>> {
     let mut reader = ImageReader::new(file).with_guessed_format()?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_SIDE);
     limits.max_image_height = Some(MAX_SIDE);
     limits.max_alloc = Some(MAX_DECODED_BYTES);
     reader.limits(limits);
-    let decoder = reader.into_decoder()?;
-    let (width, height) = decoder.dimensions();
-    ensure!(width > 0 && height > 0, "it is empty");
-    ensure!(
-        width <= MAX_SIDE && height <= MAX_SIDE && decoder.total_bytes() <= MAX_DECODED_BYTES,
-        "it is too large"
-    );
-    Ok(decoder)
+    Ok(Box::new(reader.into_decoder()?))
 }
 
 /// What can be seen through shows what is around the photo.
@@ -137,12 +190,26 @@ fn on_black(image: &DynamicImage) -> Result<RgbImage> {
 
 /// What brings colors of this ICC `profile` to those of a screen. Without that they are shown as
 /// they are, which is right for most photos and not far off for the others.
-fn colors(profile: &[u8]) -> Option<Arc<dyn TransformExecutor<u8> + Send + Sync>> {
-    let transform = ColorProfile::new_from_slice(profile).and_then(|profile| {
-        let screen = ColorProfile::new_srgb();
-        let options = TransformOptions::default();
-        profile.create_transform_8bit(Layout::Rgb, &screen, Layout::Rgb, options)
-    });
+fn colors(profile: &[u8]) -> Option<Colors> {
+    let log = |error: &_| tracing::debug!(?error, "the color profile cannot be read");
+    let profile = ColorProfile::new_from_slice(profile).inspect_err(log);
+    for_screen(&profile.ok()?)
+}
+
+/// The same for these `primaries`, where they are others than those of a screen.
+fn colors_of(primaries: ColorPrimaries) -> Option<Colors> {
+    let profile = match primaries {
+        ColorPrimaries::SMPTE_EG_432_1 => ColorProfile::new_display_p3(),
+        ColorPrimaries::ITU_R_BT_2020_2_and_2100_0 => ColorProfile::new_bt2020(),
+        _ => return None,
+    };
+    for_screen(&profile)
+}
+
+fn for_screen(profile: &ColorProfile) -> Option<Colors> {
+    let screen = ColorProfile::new_srgb();
+    let options = TransformOptions::default();
+    let transform = profile.create_transform_8bit(Layout::Rgb, &screen, Layout::Rgb, options);
     // Such as one for gray, which the pixels are not any more.
     let log = |error: &_| tracing::debug!(?error, "the color profile is not used");
     transform.inspect_err(log).ok()

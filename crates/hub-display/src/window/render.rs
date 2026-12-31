@@ -313,6 +313,7 @@ fn icon_name(icon: ViewIcon) -> &'static str {
         ViewIcon::Utilities => "utilities",
         ViewIcon::Play => "play",
         ViewIcon::StartOver => "start-over",
+        ViewIcon::Slideshow => "slideshow",
         ViewIcon::Finished => "finished",
         ViewIcon::PlayNext => "play-next",
         ViewIcon::PlayLast => "play-last",

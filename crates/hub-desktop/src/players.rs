@@ -110,17 +110,25 @@ impl Players {
             .launch_plan((comic, anew), settings, gamepad_mappings)
     }
 
-    /// How to show `photo`, and those around it.
+    /// How to show `photos` from the one at the place `start` on, by themselves if it is a
+    /// `slideshow`.
     pub fn look_at(
         &self,
-        photo: &LibraryItem,
-        state: &AppState,
+        (photos, start): (Vec<&LibraryItem>, usize),
+        (slideshow, mode): (bool, Mode),
         gamepad_mappings: &[String],
     ) -> LaunchPlan {
-        let (photos, start) = state.photos_around(photo.id);
-        let photos = photos.iter().map(|photo| photo.source.clone()).collect();
-        self.photos
-            .launch_plan((photos, start), &self.photo_list, gamepad_mappings)
+        let photos = photos.iter().map(|photo| photo::Shown {
+            path: photo.source.clone(),
+            favorite: photo.favorite,
+        });
+        let photos = (photos.collect(), start);
+        self.photos.launch_plan(
+            photos,
+            (slideshow, mode),
+            &self.photo_list,
+            gamepad_mappings,
+        )
     }
 
     /// How to play `track`, and those around it, as is `chosen` for each, on the device

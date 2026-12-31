@@ -11,6 +11,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use anyhow::{Context, Result};
+use hub_colors::{Color, Colors};
 use hub_picture::{Pixels, Region, Resizer, bands};
 
 use crate::Band;
@@ -25,6 +26,9 @@ const MAX_IDLE_BYTES: usize = 96 * 1024 * 1024;
 /// How much to keep of decoded photos, for when one is zoomed in. The one that shows is kept
 /// whatever its size is.
 const MAX_DECODED_BYTES: usize = 160 * 1024 * 1024;
+
+/// For around a photo without colors.
+const GRAY: Color = [0.17, 0.17, 0.18];
 
 /// Which picture of a photo.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -60,7 +64,8 @@ impl Job {
 
 enum Made {
     Facts(Facts),
-    Picture(Vec<Pixels>),
+    /// With a color for around it.
+    Picture(Vec<Pixels>, Color),
 }
 
 /// The pictures of some photos. The threads end when this is dropped.
@@ -81,6 +86,8 @@ pub struct Picture {
     /// What of the photo it shows.
     pub region: Region,
     pub bands: Vec<Band>,
+    /// For what is around it.
+    pub ground: Color,
     size: (u32, u32),
     turn: Turn,
     used: u64,
@@ -246,13 +253,14 @@ impl Pictures {
                         size,
                         turn,
                     },
-                    Ok(Made::Picture(pixels)),
+                    Ok(Made::Picture(pixels, ground)),
                 ) => {
                     self.made += 1;
                     let picture = Picture {
                         number: self.made,
                         region,
                         bands: pixels.into_iter().map(|band| shown(band, size)).collect(),
+                        ground,
                         size,
                         turn,
                         used: self.clock,
@@ -285,6 +293,12 @@ impl Pictures {
     fn of(&self, viewer: &Viewer, part: Part) -> Option<&Picture> {
         let picture = self.pictures.get(&(viewer.at(), part))?;
         (Some(picture.turn) == viewer.turn(viewer.at())).then_some(picture)
+    }
+
+    /// Whether there is one of all of a `photo`, whichever shows.
+    pub fn has(&self, viewer: &Viewer, photo: usize) -> bool {
+        let picture = self.pictures.get(&(photo, Part::Whole));
+        picture.is_some_and(|picture| Some(picture.turn) == viewer.turn(photo))
     }
 
     pub fn is_broken(&self, photo: usize) -> bool {
@@ -372,9 +386,22 @@ fn make(shared: &Shared, job: Job, resizer: &mut Resizer) -> Result<Made> {
             ..
         } => {
             let colors = decoded(shared, photo)?.make(region, size, turn, resizer)?;
-            Ok(Made::Picture(bands(&colors, size)))
+            let bands = bands(&colors, size);
+            let ground = bands.first().map(|(_, band)| band.as_bytes());
+            let ground = ground_of(ground.unwrap_or_default());
+            Ok(Made::Picture(bands, ground))
         }
     }
+}
+
+/// The color for around a photo with these pixels.
+fn ground_of(pixels: &[u8]) -> Color {
+    let colors = hub_colors::of_picture(pixels);
+    // One in black and white has none.
+    if colors == Colors::default() {
+        return GRAY;
+    }
+    colors.ground()
 }
 
 /// A decoded photo, which may have been needed just before.
@@ -441,6 +468,13 @@ mod tests {
         let at = pixels.width() * (pixels.height() / 2) + pixels.width() / 2;
         let pixel = pixels.as_slice()[at as usize];
         [pixel.r, pixel.g, pixel.b]
+    }
+
+    #[test]
+    fn a_photo_without_colors_is_on_gray() {
+        assert_eq!(ground_of(&[90, 90, 90, 255].repeat(100)), GRAY);
+        let [red, _, blue] = ground_of(&[200, 40, 30, 255].repeat(100));
+        assert!(red > blue);
     }
 
     #[test]

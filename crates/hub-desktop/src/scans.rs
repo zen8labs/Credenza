@@ -89,7 +89,9 @@ impl Scans {
             scans.timer.stop();
             scans.scan.replace(None);
             scans.thumbnails.set(scanned.thumbnails);
-            scans.session.finish_scan(scanned.library);
+            scans
+                .session
+                .finish_scan(scanned.library, scanned.photos_not_shown);
             scans.make_covers(scanned.covers);
             scans.session.forget_dates(scanned.gone);
             scans.read_dates(scanned.unread);

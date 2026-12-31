@@ -20,6 +20,7 @@ use hub_players::music::{self, Ask, Listening, Music, Turn};
 use hub_players::{comic, compositor, photo};
 use hub_traits::{Ended, LaunchError, LaunchPlan, Report, Reporter, Running, Supervisor};
 
+use crate::awake::Awake;
 use crate::frontend::Frontend;
 use crate::input::{SharedInput, ShownCombo};
 use crate::own_screen::{self, OwnScreen};
@@ -140,6 +141,8 @@ pub struct Playing {
     own_mode: Option<Mode>,
     /// Whether it was counted that the item was played.
     is_counted: bool,
+    /// For as long as photos go on by themselves.
+    awake: Option<Awake>,
 }
 
 pub(crate) fn reporter() -> (Reporter, Receiver<Report>) {
@@ -307,6 +310,7 @@ impl Handoff {
         };
         let own_mode = item.as_ref().and_then(|item| match item.kind {
             ContentKind::Comic => Some(self.session.mode_of_comic(item.id)),
+            ContentKind::Photo => Some(self.session.mode_of_photos()),
             _ => None,
         });
         let (report, reports) = reporter();
@@ -322,6 +326,7 @@ impl Handoff {
             framed,
             own_mode,
             is_counted: false,
+            awake: None,
         });
     }
 
@@ -360,7 +365,7 @@ impl Handoff {
             self.session.set_now_playing(self.music.track());
         }
         for (path, on) in update.marked {
-            self.session.mark_track(&path, on);
+            self.session.mark(ContentKind::Music, &path, on);
         }
         for path in update.heard {
             self.session.add_heard(&path, now());
@@ -528,14 +533,25 @@ impl Handoff {
 
     /// Has Hub be where the user is among the photos.
     fn follow_photo(&self, playing: &mut Playing, lines: &[String]) {
-        let Some(path) = photo::showing(lines.iter().map(|line| &**line)) else {
-            return;
-        };
-        let item = self.session.follow_photo(&path);
-        if playing.shown != Some(item.id) {
-            playing.shown = Some(item.id);
-            self.session.set_playing(&item.title, Some(item.id));
-            playing.title = item.title;
+        for said in photo::said(lines.iter().map(|line| &**line)) {
+            match said {
+                photo::Said::Showing { path } => {
+                    let item = self.session.follow_photo(&path);
+                    if playing.shown != Some(item.id) {
+                        playing.shown = Some(item.id);
+                        self.session.set_playing(&item.title, Some(item.id));
+                        playing.title = item.title;
+                    }
+                }
+                photo::Said::Marked { path, on } => {
+                    self.session.mark(ContentKind::Photo, &path, on);
+                }
+                // Without a desktop nobody turns the screen off.
+                photo::Said::Slideshow { on } => {
+                    let keeps = on && !own_screen::is_all_there_is();
+                    playing.awake = keeps.then(|| Awake::keep(&playing.title));
+                }
+            }
         }
     }
 
@@ -570,6 +586,10 @@ impl Handoff {
             }
         };
         self.follow_lines(playing, &lines);
+        if playing.item.as_ref().is_some_and(goes_with_music) {
+            self.session.play_music_for(Some(ContentKind::Photo));
+            self.session.sounds().update();
+        }
         let report = match report {
             Err(TryRecvError::Empty) => return,
             Ok(Report::Running { .. }) => {
@@ -659,7 +679,10 @@ impl Handoff {
         self.frontend.appearance().watch_edits(false);
         self.input.release(self.session.gamepads());
         self.combo.set(self.input.active());
-        self.session.sounds().release();
+        let item = item.and_then(|item| self.session.kept(item));
+        if !item.as_ref().is_some_and(goes_with_music) {
+            self.session.sounds().release();
+        }
         tracing::info!(title, "input and sound released");
     }
 
@@ -680,6 +703,12 @@ impl Handoff {
         self.session.end_playing();
         tracing::info!("input and sound taken back");
     }
+}
+
+/// Whether the background music goes on while the player of `item` has the screen: the viewer of
+/// photos makes no sound.
+fn goes_with_music(item: &KeptItem) -> bool {
+    item.kind == ContentKind::Photo
 }
 
 /// The time, in seconds since the Unix epoch.

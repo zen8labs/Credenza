@@ -5,9 +5,9 @@ mod named;
 use std::collections::BTreeMap;
 
 use hub_core::{
-    Aspect, Assigned, ComicSettings, Filter, GameSettings, KeptItem, Mode, MusicSettings,
-    PageBackground, PageFit, Players, ReadingDirection, ReplayGain, Scope, Shader, VideoSettings,
-    VideoShape, can_be_assigned,
+    Aspect, Assigned, ComicSettings, ContentKind, Filter, GameSettings, KeptItem, Mode,
+    MusicSettings, PageBackground, PageFit, Players, ReadingDirection, ReplayGain, Scope, Shader,
+    VideoSettings, VideoShape, can_be_assigned,
 };
 use hub_traits::{Control, Key};
 use rusqlite::Transaction;
@@ -31,6 +31,7 @@ impl Store {
         let mut comics: BTreeMap<Scope, ComicSettings> = BTreeMap::new();
         let mut music: BTreeMap<Scope, MusicSettings> = BTreeMap::new();
         let mut videos: BTreeMap<Scope, VideoSettings> = BTreeMap::new();
+        let mut photo_mode = None;
         for (scope, name, value) in rows {
             let Some(of) = StoredScope::read(&scope) else {
                 tracing::warn!(scope, "the settings of a player are for something unknown");
@@ -43,6 +44,9 @@ impl Store {
                 set_music(music.entry(of).or_default(), &name, &value)
             } else if VIDEO_NAMES.contains(&&*name) {
                 set_video(videos.entry(of).or_default(), &name, &value)
+            } else if name == PHOTO_MODE {
+                photo_mode = value_in(&MODES, &value);
+                photo_mode.map(|_| ())
             } else {
                 set(games.entry(of).or_default(), &name, &value)
             };
@@ -50,7 +54,9 @@ impl Store {
                 tracing::warn!(name, value, "a setting of a player cannot be understood");
             }
         }
-        Ok(Players::new(games, comics, music, videos))
+        let mut players = Players::new(games, comics, music, videos);
+        players.photo_mode = photo_mode;
+        Ok(players)
     }
 
     /// Stores everything set for the comics in each of `scopes`, which is for `item` if that
@@ -67,6 +73,12 @@ impl Store {
     /// The same for videos.
     pub fn set_videos(&self, scopes: &[Scope], item: Option<KeptItem>, settings: &VideoSettings) {
         self.set_player(scopes, item, video_rows(settings));
+    }
+
+    /// Stores how much of the screen photos have.
+    pub fn set_photo_mode(&self, mode: Option<Mode>) {
+        let scope = Scope::Kind(ContentKind::Photo);
+        self.set_player(&[scope], None, photo_rows(mode));
     }
 
     fn set_player(
@@ -157,6 +169,7 @@ const CROP: &str = "crop";
 const BACKGROUND: &str = "background";
 /// Not as for games, as names are told apart by themselves.
 const COMIC_MODE: &str = "comic-mode";
+const PHOTO_MODE: &str = "photo-mode";
 const MUSIC_MODE: &str = "music-mode";
 const VIDEO_MODE: &str = "video-mode";
 const VIDEO_FILTER: &str = "video-filter";
@@ -293,6 +306,12 @@ fn comic_rows(settings: &ComicSettings) -> Vec<(&'static str, String)> {
     let set = rows.into_iter();
     set.filter_map(|(name, value)| Some((name, value?)))
         .collect()
+}
+
+/// What is set for photos, by name.
+fn photo_rows(mode: Option<Mode>) -> Vec<(&'static str, String)> {
+    let mode = mode.and_then(|mode| name_in(&MODES, mode));
+    mode.map(|mode| (PHOTO_MODE, mode)).into_iter().collect()
 }
 
 /// The same as [`set`] for comics.

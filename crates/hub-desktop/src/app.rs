@@ -263,11 +263,17 @@ impl App {
             }
         }
 
+        // The settings show some of what a scan finds.
+        let refresh = frontend.refresher();
         if is_booting {
-            frontend.scans().follow(scan, setup.lookups, || ());
+            frontend.scans().follow(scan, setup.lookups, refresh);
             finish_boot(booting, frontend.clone(), artwork.clone(), started, hooks);
         } else {
-            frontend.scans().follow(scan, setup.lookups, hooks);
+            let after = move || {
+                refresh();
+                hooks();
+            };
+            frontend.scans().follow(scan, setup.lookups, after);
         }
         Ok(Self {
             storage,

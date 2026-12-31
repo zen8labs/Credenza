@@ -134,4 +134,5 @@ These can only be changed in Credenza: settings of single games and collections,
 | `comics.fit` | `screen`, `width` |
 | `comics.background` | `black`, `gray`, `white` |
 | `comics.mode` | `fullscreen`, `decorated` |
+| `photos.mode` | `fullscreen`, `decorated` |
 | `comics.two-pages`, `.cover-alone`, `.split-wide`, `.crop` | `on`, `off` |

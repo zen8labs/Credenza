@@ -11,6 +11,7 @@ It says what holds and why, in short; measurements and what was tried for each d
 - The headers of Wayland and xkbcommon, for the `hub-compositor`; and those of `libseat`, `libinput`, `gbm` and `libudev`, without which it is built
   for desktops alone, with `--no-default-features`.
 - **libpulse**, for the sound of the system; its headers are used if they are there.
+- **libheif** 1.17 or later with its headers, for the `photo-viewer`. Fedora: `libheif-devel`.
 - **GStreamer** with its headers (tried with 1.28). Fedora: `gstreamer1-devel gstreamer1-plugins-base-devel`
   to build, `gstreamer1-plugins-good gstreamer1-plugin-libav` to run.
 - **mpv** in `PATH`, built with `sdl2-gamepad`, which is off by default.
@@ -848,6 +849,12 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   - *Colors:* those of the ICC profile in the file become those of sRGB (`moxcms`). Phones write Display P3, which looks pale without that.
   - *In Hub:* a folder is an album. A photo opens with all that are listed around it, in that order, and Hub goes along with the one that shows, so that the user
     comes back to it. The list goes in a file, as 20,000 paths are too long for arguments. Which photos were seen is private and not kept. See [`wiki/Photos.md`](./wiki/Photos.md).
+  - *Slideshows* are the viewer's own, so that they work without Hub: which photo is next, fading, and the choices, which it keeps. Hub only starts one, and keeps the
+    screen on while it runs. Two layers fade into each other, so no picture goes to the graphics card twice. The next photo waits until it is there.
+  - *HEIC and AVIF* are decoded by the `libheif` of the system. It has a decoder for HEVC only where one is installed, so Hub asks the viewer what it can show
+    (`photo-viewer formats`), leaves out the rest and says how many. The file says which side is up, and EXIF only where that does not.
+  - *Decorated,* the frame is drawn by the viewer in its own window, as with comics, and its color comes from the photo. The mode is the same for all photos, as one
+    looks at many in turn.
   - *Left alone:* files are only read, a photo that is turned is not when the viewer is opened again, and where a photo was taken is not read.
 - **0115 — When photos were taken is remembered, and their small pictures are made when they are in view.** A flat list that is scanned at every start (ADR-0017)
   is fine for photos, but opening 20,000 of them for their dates is not. So the database has the date of each, with the size and time of change that the file had; it

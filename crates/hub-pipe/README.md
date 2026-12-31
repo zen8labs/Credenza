@@ -74,14 +74,20 @@ The `track` of a `status` is not there if nothing plays. It has `title`, `artist
 | From | Method | Params | |
 |---|---|---|---|
 | Hub | `aside` | `on` | As for the comic-reader |
+| Hub | `decorated` | `on` | To have photos in a frame on a wall, or on the whole window |
 | Program | `showing` | `path` | Another photo shows |
+| Program | `slideshow` | `on` | A slideshow runs, or does not any more |
+| Program | `marked` | `path`, `on` | The user made this photo a favorite, or it is none any more |
 
 Which photos there are is in the file after `--list`, as `photos`, their absolute paths in order, and `start`, the
-place of the one to begin with, counted from 0:
+place of the one to begin with, counted from 0. `favorites` has the places of those; without it, there are none to show
+or change:
 
 ```json
-{"photos":["/photos/1.jpg","/photos/2.jpg"],"start":1}
+{"photos":["/photos/1.jpg","/photos/2.jpg"],"start":1,"favorites":[0]}
 ```
+
+`photo-viewer formats` writes what the names of photos end in that it can show on this machine, as a list in JSON.
 
 ### photo-viewer thumbnails
 

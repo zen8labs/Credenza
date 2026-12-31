@@ -214,6 +214,12 @@ impl SettingsPages {
         })
     }
 
+    /// Showing the photos that the menu is about one after the other.
+    pub(super) fn slideshow_row(&self) -> Row {
+        let label = self.texts().start.slideshow;
+        Row::new(label, Action::Slideshow).icon(ViewIcon::Slideshow)
+    }
+
     pub(super) fn menu_sections(&self, subject: &Subject) -> Vec<Row> {
         let texts = self.texts();
         let mut rows = Vec::new();
@@ -228,6 +234,9 @@ impl SettingsPages {
                 let mark = Action::Request(SettingsRequest::MarkFinished(*id, finished));
                 rows.push(Row::new(label, mark).icon(ViewIcon::Finished));
             }
+        }
+        if subject.kind == Some(ContentKind::Photo) {
+            rows.push(self.slideshow_row());
         }
         if subject.kind == Some(ContentKind::Music) {
             let adding = [

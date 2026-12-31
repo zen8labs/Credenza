@@ -542,6 +542,9 @@ pub struct Players {
     comics: BTreeMap<Scope, ComicSettings>,
     music: BTreeMap<Scope, MusicSettings>,
     videos: BTreeMap<Scope, VideoSettings>,
+    /// How much of the screen photos have. One looks at many of them in turn, so it is the same for
+    /// all.
+    pub photo_mode: Option<Mode>,
 }
 
 impl Players {
@@ -557,6 +560,7 @@ impl Players {
             comics: comics.into_iter().collect(),
             music: music.into_iter().collect(),
             videos: videos.into_iter().collect(),
+            photo_mode: None,
         }
     }
 

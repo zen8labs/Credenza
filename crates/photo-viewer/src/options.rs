@@ -8,17 +8,21 @@ use anyhow::{Context, Result, anyhow, bail, ensure};
 pub const USAGE: &str = "\
 Usage: photo-viewer [options] <file or folder>...
        photo-viewer thumbnails
+       photo-viewer formats
 
 A folder stands for all photos in it. A single file is shown with those beside it.
 
   --list <file>                        the photos that are listed in this file instead
+  --slideshow                          begins one
+  --decorated                          smaller, in a frame on a wall
   --windowed                           in a window rather than the whole screen
   --stdio                              speak to Hub over the standard input and output
   --gamepad-mapping <mapping>          where the buttons of a gamepad are, as SDL writes it;
                                        can be given several times
 
 With thumbnails, it makes small pictures of the photos that are asked for over the standard
-input. crates/hub-pipe/README.md says how, and what is in a list";
+input. crates/hub-pipe/README.md says how, and what is in a list. With
+formats, it says what the names of the photos end in that it can show on this machine";
 
 /// What the viewer was started with.
 #[derive(PartialEq, Debug)]
@@ -26,6 +30,8 @@ pub struct Options {
     /// At least one, unless there is a list.
     pub paths: Vec<PathBuf>,
     pub list: Option<PathBuf>,
+    pub slideshow: bool,
+    pub decorated: bool,
     pub windowed: bool,
     pub stdio: bool,
     pub gamepad_mappings: Vec<String>,
@@ -37,6 +43,8 @@ impl Options {
         let mut options = Self {
             paths: Vec::new(),
             list: None,
+            slideshow: false,
+            decorated: false,
             windowed: false,
             stdio: false,
             gamepad_mappings: Vec::new(),
@@ -47,6 +55,8 @@ impl Options {
                 value.with_context(|| format!("{name} needs a value\n\n{USAGE}"))
             };
             match argument.to_str() {
+                Some("--slideshow") => options.slideshow = true,
+                Some("--decorated") => options.decorated = true,
                 Some("--windowed") => options.windowed = true,
                 Some("--stdio") => options.stdio = true,
                 Some(name @ "--list") => options.list = Some(value(name)?.into()),
@@ -80,6 +90,8 @@ mod tests {
     #[test]
     fn every_option_is_read() {
         let options = parse(&[
+            "--slideshow",
+            "--decorated",
             "--windowed",
             "a b",
             "--gamepad-mapping",
@@ -89,6 +101,8 @@ mod tests {
         let expected = Options {
             paths: vec!["a b".into(), "c.jpg".into()],
             list: None,
+            slideshow: true,
+            decorated: true,
             windowed: true,
             stdio: false,
             gamepad_mappings: vec!["0300,Pad,a:b0".into()],

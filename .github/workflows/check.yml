@@ -23,7 +23,7 @@ env:
   # To build with.
   PACKAGES: >-
     cmake libasound2-dev libfontconfig-dev libgbm-dev libgstreamer1.0-dev
-    libgstreamer-plugins-base1.0-dev libinput-dev libpulse-dev libseat-dev libudev-dev
+    libgstreamer-plugins-base1.0-dev libheif-dev libinput-dev libpulse-dev libseat-dev libudev-dev
     libwayland-dev libxkbcommon-dev pkg-config
 
 jobs:

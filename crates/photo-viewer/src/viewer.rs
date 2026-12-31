@@ -3,13 +3,14 @@
 //! Nothing here knows of files or windows. Everything is in pixels of the screen, but for a
 //! [`Region`], which is in those of the photo once it is upright.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use hub_picture::{Glide, Region};
 
 use crate::menu::Row;
 use crate::photo::Facts;
 use crate::press::Press;
+use crate::slides::{Choices, Growth, Slides};
 use crate::turn::Turn;
 
 /// How many times larger photos can be made, step by step.
@@ -42,11 +43,13 @@ pub struct Placed {
 }
 
 pub struct Viewer {
-    count: usize,
-    at: usize,
+    /// Which photo shows, and which one is next.
+    slides: Slides,
     facts: HashMap<usize, Facts>,
     /// The quarters by which the user turned some, until the viewer is closed.
     turned: HashMap<usize, u8>,
+    /// Those that the user likes, if anybody keeps that.
+    favorites: Option<HashSet<usize>>,
     screen: (f32, f32),
     /// How far the left and top of the photo are out of view.
     offset: (f32, f32),
@@ -67,10 +70,10 @@ impl Viewer {
     /// Shows `count` photos, of which there is at least one, beginning with the one `at`.
     pub fn new(count: usize, at: usize, screen: (f32, f32)) -> Self {
         Self {
-            count,
-            at,
+            slides: Slides::new(count, at),
             facts: HashMap::new(),
             turned: HashMap::new(),
+            favorites: None,
             screen,
             offset: (0.0, 0.0),
             glide: Default::default(),
@@ -84,19 +87,135 @@ impl Viewer {
 
     /// The photo that shows, counted from 0.
     pub fn at(&self) -> usize {
-        self.at
+        self.slides.at
     }
 
     pub fn count(&self) -> usize {
-        self.count
+        self.slides.count
     }
 
     /// The photos to have ready, the one that shows first.
     pub fn wanted(&self) -> impl Iterator<Item = usize> + use<> {
-        let (at, count) = (Some(self.at), self.count);
+        let (at, count) = (Some(self.slides.at), self.slides.count);
         let after = |far: usize| at.map(|at| at + far).filter(|at| *at < count);
-        let before = self.at.checked_sub(1);
-        [at, after(1), before, after(2)].into_iter().flatten()
+        let before = self.slides.at.checked_sub(1);
+        // One may still fade while the next is due.
+        let fading = self.slides.before.map(|before| before.photo);
+        let next = self.slides.beside(true).filter(|_| self.is_running());
+        let wanted = [at, fading, next, after(1), before, after(2)];
+        let has_been = move |index: usize| wanted[..index].contains(&wanted[index]);
+        let wanted = wanted.into_iter().enumerate();
+        wanted.filter_map(move |(index, photo)| photo.filter(|_| !has_been(index)))
+    }
+
+    /// Whether there is a slideshow.
+    pub fn is_running(&self) -> bool {
+        self.slides.is_on()
+    }
+
+    /// Takes in which photos are favorites, if anybody keeps them.
+    pub fn set_favorites(&mut self, favorites: Option<HashSet<usize>>) {
+        self.favorites = favorites;
+    }
+
+    /// Whether the photo that shows is one, if anybody knows.
+    pub fn is_favorite(&self) -> Option<bool> {
+        Some(self.favorites.as_ref()?.contains(&self.slides.at))
+    }
+
+    fn toggle_favorite(&mut self) {
+        let at = self.slides.at;
+        if let Some(favorites) = &mut self.favorites
+            && !favorites.remove(&at)
+        {
+            favorites.insert(at);
+        }
+    }
+
+    /// The rows of the menu there are.
+    pub fn rows(&self) -> impl Iterator<Item = Row> + use<> {
+        Row::all(self.favorites.is_some())
+    }
+
+    /// How the user likes it.
+    pub fn choices(&self) -> Choices {
+        self.slides.choices
+    }
+
+    pub fn set_choices(&mut self, choices: Choices) {
+        self.slides.choices = choices;
+    }
+
+    /// Begins a slideshow with the photo that shows, or from the first one on if that is the last.
+    pub fn start(&mut self) {
+        self.zoom_to(1.0);
+        self.slides.start();
+        if self.slides.beside(true).is_none() {
+            self.show(self.slides.first());
+        }
+    }
+
+    /// Never shows this one in a slideshow.
+    pub fn leave_out(&mut self, photo: usize) {
+        self.slides.leave_out(photo);
+    }
+
+    /// The photo that comes next in the slideshow.
+    pub fn upcoming(&self) -> Option<usize> {
+        self.slides.beside(true).filter(|_| self.is_running())
+    }
+
+    /// Goes on with the slideshow for so many seconds, and with what is left of it after its end.
+    /// It waits while it `is_held`, or for the menu.
+    pub fn play(&mut self, time: f32, is_held: bool) {
+        let is_held = is_held || self.menu.is_some() || self.is_zooming();
+        self.slides.tick(time, is_held);
+    }
+
+    /// Whether it is time for the next photo.
+    pub fn is_due(&self) -> bool {
+        self.slides.is_due()
+    }
+
+    /// Fades into the next photo, or ends the slideshow if there is none.
+    pub fn go_ahead(&mut self) {
+        match self.upcoming() {
+            Some(next) => {
+                self.rest();
+                self.slides.fade_to(next);
+            }
+            None => self.slides.stop(),
+        }
+    }
+
+    /// Where the frame is around the photo that shows: what is outside of it is not seen. A photo
+    /// that grows does so in its frame.
+    pub fn frame(&self) -> Option<Placed> {
+        if self.grows() {
+            return self.in_the_middle(self.slides.at, 1.0);
+        }
+        let placed = self.placed()?;
+        let inside = |at: f32, size: f32, screen: f32| {
+            let from = at.max(0.0);
+            (from, (at + size).min(screen) - from)
+        };
+        let (x, width) = inside(placed.x, placed.width, self.screen.0);
+        let (y, height) = inside(placed.y, placed.height, self.screen.1);
+        Some(Placed {
+            x,
+            y,
+            width,
+            height,
+        })
+    }
+
+    /// The photo that fades: where it is and its frame, and how far the next one is there, from 0
+    /// to 1.
+    pub fn fading(&self) -> Option<(Option<(Placed, Placed)>, f32)> {
+        let before = self.slides.before?;
+        let placed = self.in_the_middle(before.photo, before.growth.by);
+        let frame = self.in_the_middle(before.photo, 1.0);
+        Some((placed.zip(frame), before.share()))
     }
 
     pub fn facts(&self, photo: usize) -> Option<&Facts> {
@@ -109,7 +228,7 @@ impl Viewer {
 
     /// The quarters by which the user turned the one that shows.
     pub fn quarters(&self) -> u8 {
-        self.turned.get(&self.at).copied().unwrap_or(0)
+        self.turned.get(&self.slides.at).copied().unwrap_or(0)
     }
 
     /// What brings a `photo` to how it is shown, once there are facts about it.
@@ -176,10 +295,14 @@ impl Viewer {
             Press::Down if self.is_zoomed() => self.shift(0.0, STEP * height),
             Press::Left if self.is_zoomed() => self.shift(-STEP * width, 0.0),
             Press::Right if self.is_zoomed() => self.shift(STEP * width, 0.0),
-            Press::Left | Press::Previous => self.show(self.at.saturating_sub(1)),
-            Press::Right | Press::Next => self.show(self.at + 1),
+            Press::Left | Press::Previous => self.show_beside(false),
+            Press::Right | Press::Next => self.show_beside(true),
             Press::JumpBack | Press::JumpAhead | Press::First | Press::Last => self.jump(press),
             Press::ZoomIn => {
+                self.slides.stop();
+                // From the size it has just now.
+                let growth = std::mem::replace(&mut self.slides.growth, Growth::NONE);
+                self.scale *= growth.by;
                 let larger = ZOOMS.iter().find(|zoom| **zoom > self.zoom * 1.01);
                 self.zoom_to(larger.map_or(self.zoom, |zoom| *zoom));
             }
@@ -190,7 +313,10 @@ impl Viewer {
             Press::Back if self.is_zoomed() => self.zoom_to(1.0),
             Press::Back => return true,
             Press::Menu => self.menu = Some(0),
-            Press::Up | Press::Down | Press::Confirm | Press::Pick(_) | Press::Step { .. } => {}
+            Press::Favorite => self.toggle_favorite(),
+            Press::Confirm if self.is_running() => self.slides.stop(),
+            Press::Confirm => self.start(),
+            Press::Up | Press::Down | Press::Pick(_) | Press::Step { .. } => {}
         }
         false
     }
@@ -198,54 +324,79 @@ impl Viewer {
     fn press_in_menu(&mut self, row: usize, press: Press) {
         let (row, ahead) = match press {
             Press::Up => return self.menu = Some(row.saturating_sub(1)),
-            Press::Down => return self.menu = Some((row + 1).min(Row::ALL.len() - 1)),
+            Press::Down => return self.menu = Some((row + 1).min(self.rows().count() - 1)),
             Press::Back | Press::Menu => return self.menu = None,
             Press::JumpBack | Press::JumpAhead | Press::First | Press::Last => {
                 return self.jump(press);
             }
             Press::Left => (row, false),
             Press::Right => (row, true),
-            Press::Confirm if Row::ALL.get(row) == Some(&Row::Photo) => return self.menu = None,
+            Press::Favorite => return self.toggle_favorite(),
+            Press::Confirm if self.rows().nth(row) == Some(Row::Photo) => return self.menu = None,
             Press::Confirm => (row, true),
             Press::Pick(row) => (row, true),
             Press::Step { row, ahead } => (row, ahead),
             Press::Previous | Press::Next | Press::ZoomIn | Press::ZoomOut => return,
         };
-        let Some(chosen) = Row::ALL.get(row) else {
+        let Some(chosen) = self.rows().nth(row) else {
             return;
         };
         self.menu = Some(row);
         match chosen {
-            Row::Photo if ahead => self.show(self.at + 1),
-            Row::Photo => self.show(self.at.saturating_sub(1)),
+            Row::Photo => self.show_beside(ahead),
+            Row::Favorite => self.toggle_favorite(),
             Row::Rotate => {
                 let quarters = (self.quarters() + if ahead { 1 } else { 3 }) % 4;
-                self.turned.insert(self.at, quarters);
+                self.turned.insert(self.slides.at, quarters);
                 self.rest();
             }
+            Row::Slideshow if self.is_running() => self.slides.stop(),
+            Row::Slideshow => {
+                self.menu = None;
+                self.start();
+            }
+            Row::Seconds => self.slides.choices.step_seconds(ahead),
+            Row::Shuffle => {
+                self.slides.choices.shuffle ^= true;
+                self.slides.arrange();
+            }
+            Row::Repeat => self.slides.choices.repeat ^= true,
         }
     }
 
     fn jump(&mut self, press: Press) {
         self.show(match press {
-            Press::JumpBack => self.at.saturating_sub(JUMP),
-            Press::JumpAhead => self.at + JUMP,
-            Press::Last => self.count - 1,
+            Press::JumpBack => self.slides.at.saturating_sub(JUMP),
+            Press::JumpAhead => self.slides.at + JUMP,
+            Press::Last => self.slides.count - 1,
             _ => 0,
         });
     }
 
     /// Shows the photo that is this share of the way through.
     pub fn go_to_share(&mut self, share: f32) {
-        let last = (self.count - 1) as f32;
+        let last = (self.slides.count - 1) as f32;
         self.show((share.clamp(0.0, 1.0) * last).round() as usize);
+    }
+
+    /// Shows the photo after this one or before it, as the slideshow has them if there is one.
+    fn show_beside(&mut self, ahead: bool) {
+        if self.is_running() {
+            if let Some(photo) = self.slides.beside(ahead) {
+                self.show(photo);
+            }
+        } else if ahead {
+            self.show(self.slides.at + 1);
+        } else {
+            self.show(self.slides.at.saturating_sub(1));
+        }
     }
 
     /// Shows a `photo`, or the last one if there are not so many.
     fn show(&mut self, photo: usize) {
-        let photo = photo.min(self.count - 1);
-        if photo != self.at {
-            self.at = photo;
+        let photo = photo.min(self.slides.count - 1);
+        if photo != self.slides.at {
+            self.slides.go_to(photo);
             self.rest();
         }
     }
@@ -332,7 +483,15 @@ impl Viewer {
     }
 
     pub fn is_moving(&self) -> bool {
-        self.is_zooming() || !self.glide.0.is_over() || !self.glide.1.is_over()
+        self.is_settling() || (self.is_running() && self.menu.is_none())
+    }
+
+    /// Whether something moves that comes to rest by itself.
+    pub fn is_settling(&self) -> bool {
+        self.slides.is_settling()
+            || self.is_zooming()
+            || !self.glide.0.is_over()
+            || !self.glide.1.is_over()
     }
 
     pub fn is_zoomed(&self) -> bool {
@@ -343,9 +502,17 @@ impl Viewer {
         self.scale != self.zoom
     }
 
+    /// Whether the photo is as large as a slideshow has it.
+    fn grows(&self) -> bool {
+        self.slides.growth != Growth::NONE
+    }
+
     /// Where the photo is, once its size is known.
     pub fn placed(&self) -> Option<Placed> {
-        let (width, height) = self.fitted(self.at)?;
+        if self.grows() {
+            return self.in_the_middle(self.slides.at, self.slides.growth.by);
+        }
+        let (width, height) = self.fitted(self.slides.at)?;
         let (width, height) = (width * self.scale, height * self.scale);
         // In whole pixels, so that it is as sharp as it can be. Not on the way to another size,
         // where it would tremble.
@@ -364,6 +531,18 @@ impl Viewer {
         })
     }
 
+    /// Where all of a `photo` is that is so many times larger than it fits.
+    fn in_the_middle(&self, photo: usize, by: f32) -> Option<Placed> {
+        let (width, height) = self.fitted(photo)?;
+        let (width, height) = (width * by, height * by);
+        Some(Placed {
+            x: (self.screen.0 - width) / 2.0,
+            y: (self.screen.1 - height) / 2.0,
+            width,
+            height,
+        })
+    }
+
     /// The part of the photo that is in view and so much `around` it, as a share of the screen,
     /// and how many pixels of the screen one of the photo has. Nothing if all of it is in view, or
     /// while it becomes larger or smaller.
@@ -371,7 +550,7 @@ impl Viewer {
         if !self.is_zoomed() || self.is_zooming() || self.zooming_is_held() {
             return None;
         }
-        let (placed, size) = (self.placed()?, self.size(self.at)?);
+        let (placed, size) = (self.placed()?, self.size(self.slides.at)?);
         let by = placed.width / size.0 as f32;
         let side = |at: f32, screen: f32, size: u32| {
             let from = ((-at - around * screen) / by).floor().max(0.0) as u32;
@@ -416,7 +595,7 @@ impl Viewer {
     /// How far there is to move from here: to the left and right, and up and down. Left and up
     /// are negative.
     fn ways(&self) -> ((f32, f32), (f32, f32)) {
-        let (width, height) = self.fitted(self.at).unwrap_or_default();
+        let (width, height) = self.fitted(self.slides.at).unwrap_or_default();
         let way = |size: f32, screen: f32, offset: f32| {
             let most = (size * self.scale - screen).max(0.0);
             (-offset, most - offset)
@@ -445,7 +624,7 @@ impl Viewer {
     /// Makes the photo this many times larger, keeping the middle of the screen where it is.
     fn set_scale(&mut self, scale: f32) {
         let ratio = scale / self.scale;
-        let old = self.fitted(self.at).unwrap_or_default();
+        let old = self.fitted(self.slides.at).unwrap_or_default();
         let old = (old.0 * self.scale, old.1 * self.scale);
         self.scale = scale;
         self.glide.0.way *= ratio;
@@ -601,6 +780,116 @@ mod tests {
         assert_eq!(viewer.menu(), None);
         viewer.press(Press::Left);
         assert_eq!(viewer.quarters(), 3);
+        for press in [Press::Menu, Press::Pick(3), Press::Pick(4)] {
+            viewer.press(press);
+        }
+        let choices = viewer.choices();
+        assert_eq!((choices.seconds, choices.shuffle), (15, true));
+        viewer.press(Press::Pick(2));
+        assert!(viewer.is_running() && viewer.menu().is_none());
+    }
+
+    #[test]
+    fn favorites_can_be_changed_where_somebody_keeps_them() {
+        let mut viewer = viewer(2);
+        viewer.press(Press::Favorite);
+        assert_eq!(viewer.is_favorite(), None);
+        assert!(viewer.rows().all(|row| row != Row::Favorite));
+        viewer.set_favorites(Some(HashSet::from([1])));
+        assert_eq!(viewer.is_favorite(), Some(false));
+        viewer.press(Press::Favorite);
+        assert_eq!(viewer.is_favorite(), Some(true));
+        for press in [Press::Right, Press::Menu, Press::Down, Press::Confirm] {
+            viewer.press(press);
+        }
+        assert_eq!(
+            (viewer.is_favorite(), viewer.menu()),
+            (Some(false), Some(1))
+        );
+        viewer.press(Press::Favorite);
+        assert_eq!(viewer.is_favorite(), Some(true), "in the menu as well");
+    }
+
+    #[test]
+    fn a_frame_is_around_what_is_seen_of_a_photo() {
+        let mut viewer = viewer(2);
+        let placed = viewer.placed().unwrap();
+        assert_eq!(viewer.frame(), Some(placed));
+        // One that grows does so in its frame.
+        viewer.press(Press::Confirm);
+        (0..100).for_each(|_| viewer.play(0.02, false));
+        assert!(viewer.placed().unwrap().width > placed.width);
+        assert_eq!(viewer.frame().unwrap().width, placed.width);
+        // Zoomed in, there is one around all there is room for.
+        viewer.press(Press::Confirm);
+        (0..100).for_each(|_| viewer.play(0.02, false));
+        for _ in 0..3 {
+            viewer.press(Press::ZoomIn);
+            (0..200).for_each(|_| viewer.tick(0.02, None));
+        }
+        let frame = viewer.frame().unwrap();
+        assert_eq!((frame.x, frame.y), (0.0, 0.0));
+        assert_eq!((frame.width, frame.height), viewer.screen);
+    }
+
+    #[test]
+    fn a_slideshow_goes_on_by_itself() {
+        let mut viewer = viewer(3);
+        viewer.press(Press::Right);
+        viewer.press(Press::Confirm);
+        assert!(viewer.is_running() && viewer.is_moving());
+        assert_eq!(viewer.wanted().collect::<Vec<_>>(), [1, 2, 0]);
+        // It waits for the overlay of Hub, and for the menu.
+        viewer.play(60.0, true);
+        viewer.press(Press::Menu);
+        viewer.play(60.0, false);
+        assert!(!viewer.is_due() && !viewer.is_moving());
+        viewer.press(Press::Back);
+        viewer.play(8.0, false);
+        assert!(viewer.is_due());
+        // In the middle, and a little larger.
+        let (x, _, width, _) = placed(&viewer);
+        assert!(width > 840.0 && (x + width / 2.0 - 600.0).abs() < 0.01);
+        viewer.go_ahead();
+        viewer.play(0.6, false);
+        let (before, share) = viewer.fading().unwrap();
+        assert!(before.unwrap().0.width >= width && (0.4..0.6).contains(&share));
+        assert_eq!((viewer.at(), viewer.upcoming()), (2, Some(0)));
+        // Going through them by hand goes on from there, at once.
+        viewer.press(Press::Right);
+        assert_eq!((viewer.at(), viewer.fading()), (0, None));
+        assert!(viewer.is_running());
+        viewer.press(Press::Confirm);
+        assert!(!viewer.is_running());
+        viewer.play(1.0, false);
+        assert_eq!(placed(&viewer), (200.0, 0.0, 800.0, 600.0));
+    }
+
+    #[test]
+    fn a_slideshow_ends_after_the_last_photo_or_when_the_user_looks_closer() {
+        let mut viewer = viewer(2);
+        viewer.set_choices(Choices {
+            repeat: false,
+            ..Choices::default()
+        });
+        viewer.press(Press::Last);
+        viewer.start();
+        assert_eq!(viewer.at(), 0, "there is nothing after the last one");
+        viewer.go_ahead();
+        assert_eq!(viewer.at(), 1);
+        viewer.go_ahead();
+        assert!(!viewer.is_running());
+        viewer.press(Press::Confirm);
+        viewer.play(5.0, false);
+        let before = placed(&viewer).2;
+        viewer.press(Press::ZoomIn);
+        assert!(!viewer.is_running());
+        assert!(
+            (placed(&viewer).2 - before).abs() < 0.01,
+            "it does not jump"
+        );
+        settle(&mut viewer);
+        assert_eq!(placed(&viewer).2, 1200.0);
     }
 
     #[test]

@@ -8,7 +8,7 @@ use hub_core::decor::{self, Area, Decor};
 use hub_core::{Buttons, ContentKind, Filter, ItemId, Mode, Source, System};
 use hub_display::window::decor::Shown;
 use hub_players::compositor::{Light, Part};
-use hub_players::{comic, compositor};
+use hub_players::{comic, compositor, photo};
 use hub_traits::Control;
 
 use super::Handoff;
@@ -187,12 +187,16 @@ impl Handoff {
             return self.frontend.refresh();
         };
         let kind = playing.item.as_ref().map(|item| item.kind);
-        if let (Some(ContentKind::Comic), Some(own), Some(comic)) =
-            (kind, &mut playing.own_mode, playing.shown)
-        {
+        // These draw what is around them themselves.
+        if let (Some(kind), Some(own), Some(shown)) = (kind, &mut playing.own_mode, playing.shown) {
             *own = mode;
-            self.session.set_mode((ContentKind::Comic, comic), mode);
-            if let Some(line) = comic::decorated(mode == Mode::Decorated) {
+            self.session.set_mode((kind, shown), mode);
+            let on = mode == Mode::Decorated;
+            let line = match kind {
+                ContentKind::Photo => photo::decorated(on),
+                _ => comic::decorated(on),
+            };
+            if let Some(line) = line {
                 playing.running.say(line);
             }
             drop(current);

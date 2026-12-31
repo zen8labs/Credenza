@@ -12,6 +12,7 @@ By default, everything plays on the full screen. In decorated mode it gets a par
 | Videos | Ambient light in the colors of the picture, the title, the time left and the next episodes |
 | Music | A spinning record, with the lyrics beside it |
 | Comics | The comics before and after it |
+| Photos | A frame on a wall in the colors of the photo |
 
 ![A Game Boy Advance game in decorated mode](images/handheld.webp)
 
@@ -19,9 +20,9 @@ By default, everything plays on the full screen. In decorated mode it gets a par
 
 ### Turning it on
 
-- **For everything of a type:** **Display** in **Settings › Games**, **Video**, **Music** or **Comics**.
+- **For everything of a type:** **Display** in **Settings › Games**, **Video**, **Music**, **Comics** or **Photos**.
 - **For a console, show, album or single item:** press **Select** on it, then **Player** or **Reader**, then **Display**.
-- **While it runs:** open the overlay and choose **Decorated** or **Full screen**. This is remembered for that item.
+- **While it runs:** open the overlay and choose **Decorated** or **Full screen**. This is remembered for that item, or for all photos.
 
 Buttons light up for gamepads only, not for a keyboard.
 

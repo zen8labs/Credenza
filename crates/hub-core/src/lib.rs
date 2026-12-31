@@ -63,7 +63,7 @@ mod time;
 mod typing;
 pub mod view;
 
-pub use app::{AppState, Effect, Tab};
+pub use app::{AppState, Effect, Slides, Tab};
 pub use asking::{BiosQuestion, BiosStage, Ending, Lack};
 pub use bluetooth::{
     Bluetooth, BluetoothDevice, BluetoothKind, BluetoothRequest, BluetoothTrouble, PairingCode,

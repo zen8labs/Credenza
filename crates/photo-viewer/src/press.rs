@@ -21,6 +21,7 @@ pub enum Press {
     Last,
     ZoomOut,
     ZoomIn,
+    Favorite,
     Menu,
     Back,
     /// A row of the menu, by its place.
@@ -54,10 +55,9 @@ pub fn of(nav: NavInput) -> Option<Press> {
         NavInput::PrevSection => Press::ZoomOut,
         NavInput::NextSection => Press::ZoomIn,
         NavInput::Menu => Press::Menu,
+        NavInput::Favorite => Press::Favorite,
         // They mean something else in Hub, and nothing here (ADR-0077).
-        NavInput::Filter | NavInput::Search | NavInput::Favorite | NavInput::Pick(_) => {
-            return None;
-        }
+        NavInput::Filter | NavInput::Search | NavInput::Pick(_) => return None,
     })
 }
 
@@ -93,6 +93,7 @@ pub fn named(name: &str) -> Option<Press> {
         "prev-section" => Press::ZoomOut,
         "next-section" => Press::ZoomIn,
         "menu" => Press::Menu,
+        "favorite" => Press::Favorite,
         "first" => Press::First,
         "last" => Press::Last,
         _ => return None,
@@ -106,7 +107,7 @@ mod tests {
     #[test]
     fn only_the_button_for_the_menu_opens_it() {
         assert_eq!(of(NavInput::Menu), Some(Press::Menu));
-        for other in [NavInput::Filter, NavInput::Search, NavInput::Favorite] {
+        for other in [NavInput::Filter, NavInput::Search] {
             assert_eq!(of(other), None);
         }
     }

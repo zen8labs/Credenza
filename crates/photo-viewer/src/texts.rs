@@ -1,7 +1,12 @@
 //! Every text of the interface.
 
 pub const PHOTO: &str = "Photo";
+pub const FAVORITE: &str = "Favorite";
 pub const ROTATE: &str = "Rotate";
+pub const SLIDESHOW: &str = "Slideshow";
+pub const TIME_PER_PHOTO: &str = "Time per photo";
+pub const SHUFFLE: &str = "Shuffle";
+pub const REPEAT: &str = "Repeat";
 
 pub const TAKEN: &str = "Taken";
 pub const CAMERA: &str = "Camera";
@@ -33,6 +38,14 @@ pub fn place(at: usize, count: usize) -> String {
 
 pub fn quarters(quarters: u8) -> String {
     format!("{}°", u16::from(quarters) * 90)
+}
+
+pub fn on_or_off(on: bool) -> &'static str {
+    if on { "On" } else { "Off" }
+}
+
+pub fn seconds(seconds: u32) -> String {
+    format!("{seconds} s")
 }
 
 pub fn size((width, height): (u32, u32)) -> String {

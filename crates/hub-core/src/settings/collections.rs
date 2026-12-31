@@ -185,7 +185,9 @@ impl SettingsPages {
 
     /// The menu of a collection that is always there.
     pub(super) fn fixed_sections(&self, which: &Which) -> Vec<Row> {
-        vec![self.tab_row(std::slice::from_ref(which))]
+        let slideshow = which.photos().map(|_| self.slideshow_row());
+        let tab = self.tab_row(std::slice::from_ref(which));
+        slideshow.into_iter().chain([tab]).collect()
     }
 
     /// Where the card of the collection is that `groups` are by themselves.

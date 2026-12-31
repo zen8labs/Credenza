@@ -74,6 +74,8 @@ pub enum Effect {
     StartOver(ItemId),
     /// All of this music is to be played, in place of what plays.
     Listen(Target),
+    /// These photos are to be shown one after the other.
+    Slideshow(Slides),
     /// The user wants to see this video of the screen.
     Watch(Capture),
     /// The player that has the screen should be stopped.
@@ -88,6 +90,15 @@ pub enum Effect {
     Settings(SettingsRequest),
     /// The user asked to leave the frontend: went back at the root, and confirmed it.
     Quit,
+}
+
+/// The photos of a slideshow.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Slides {
+    /// This one, and those around it.
+    From(ItemId),
+    /// All that are found by this.
+    Of(Query),
 }
 
 use catalog::Catalog;
@@ -715,6 +726,18 @@ impl AppState {
         photos.retain(|item| item.kind() == ContentKind::Photo);
         let place = photos.iter().position(|item| item.id == id);
         (photos, place.unwrap_or(0))
+    }
+
+    /// The photos of a slideshow, and the place there of the one it begins with.
+    pub fn slides(&self, slides: &Slides) -> (Vec<&LibraryItem>, usize) {
+        match slides {
+            Slides::From(id) => self.photos_around(*id),
+            Slides::Of(query) => {
+                let mut photos = query.run(&self.library);
+                photos.retain(|item| item.kind() == ContentKind::Photo);
+                (photos, 0)
+            }
+        }
     }
 
     /// The cards of the list or the shelf that has focus.

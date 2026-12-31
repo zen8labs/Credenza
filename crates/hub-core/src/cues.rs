@@ -31,9 +31,13 @@ pub(crate) fn cue(
 ) -> Option<Cue> {
     let chooses = matches!(input, NavInput::Confirm | NavInput::Pick(_));
     match effect {
-        Some(Effect::Activate(_) | Effect::StartOver(_) | Effect::Listen(_) | Effect::Watch(_)) => {
-            Some(Cue::Launch)
-        }
+        Some(
+            Effect::Activate(_)
+            | Effect::StartOver(_)
+            | Effect::Listen(_)
+            | Effect::Slideshow(_)
+            | Effect::Watch(_),
+        ) => Some(Cue::Launch),
         Some(Effect::SaveFavorites) => Some(Cue::Favorite),
         Some(Effect::Quit) => None,
         // Out of a tab, to the first one.

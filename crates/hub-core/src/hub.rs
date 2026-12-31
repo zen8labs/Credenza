@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 use hub_traits::{Cue, InputSource, Pressed, Renderer};
 
-use crate::app::{AppState, Effect, Tab};
+use crate::app::{AppState, Effect, Slides, Tab};
 use crate::asking::BiosQuestion;
 use crate::captures::Capture;
 use crate::collections::{CollectionChange, Collections};
@@ -56,6 +56,8 @@ pub struct TickOutcome {
     pub started_over: Vec<ItemId>,
     /// The music to play all of, in order.
     pub listened: Vec<Target>,
+    /// The photos to show one after the other, in order.
+    pub slideshows: Vec<Slides>,
     /// Videos of the screen that the user wants to see.
     pub watched: Vec<Capture>,
     /// Whether to stop the player that has the screen.
@@ -379,6 +381,7 @@ where
         let mut activated = Vec::new();
         let mut started_over = Vec::new();
         let mut listened = Vec::new();
+        let mut slideshows = Vec::new();
         let mut watched = Vec::new();
         let mut stop = false;
         let mut music = Vec::new();
@@ -395,6 +398,7 @@ where
                 Some(Effect::Activate(id)) => activated.push(id),
                 Some(Effect::StartOver(id)) => started_over.push(id),
                 Some(Effect::Listen(target)) => listened.push(target),
+                Some(Effect::Slideshow(slides)) => slideshows.push(slides),
                 Some(Effect::Watch(capture)) => watched.push(capture),
                 Some(Effect::Stop) => stop = true,
                 Some(Effect::Music(action)) => music.push(action),
@@ -415,6 +419,7 @@ where
             activated,
             started_over,
             listened,
+            slideshows,
             watched,
             stop,
             music,

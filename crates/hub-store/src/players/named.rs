@@ -3,8 +3,7 @@
 //! chosen by looking or by pressing something: cores, shaders and buttons.
 
 use hub_core::{
-    ContentKind, FAST_FORWARD as SPEEDS, Filter, LANGUAGES, MOST_RUN_AHEAD, SAMPLES, SCALES,
-    subtitle_sizes,
+    FAST_FORWARD as SPEEDS, Filter, LANGUAGES, MOST_RUN_AHEAD, SAMPLES, SCALES, subtitle_sizes,
 };
 
 use super::*;
@@ -57,6 +56,8 @@ const COMICS: Names = &[
     (MODE, COMIC_MODE),
 ];
 
+const PHOTOS: Names = &[(MODE, PHOTO_MODE)];
+
 /// The name, and not the values.
 const SPEED: &str = super::FAST_FORWARD;
 
@@ -76,7 +77,7 @@ impl PlayerSetting {
             ContentKind::Video => VIDEOS,
             ContentKind::Music => MUSIC,
             ContentKind::Comic => COMICS,
-            ContentKind::Photo => &[],
+            ContentKind::Photo => PHOTOS,
         };
         let more = if of_console { CONSOLE } else { &[] };
         let names = names.iter().chain(more);
@@ -101,7 +102,7 @@ impl PlayerSetting {
             SCALE => numbers(SCALES),
             ANTIALIASING => numbers(SAMPLES),
             ASPECT => names(&ASPECTS),
-            MODE | COMIC_MODE | MUSIC_MODE | VIDEO_MODE => names(&MODES),
+            MODE | COMIC_MODE | MUSIC_MODE | VIDEO_MODE | PHOTO_MODE => names(&MODES),
             FILTER => names(&FILTERS),
             VIDEO_FILTER => {
                 let mut filters = FILTERS.to_vec();
@@ -138,7 +139,7 @@ impl PlayerSetting {
             ContentKind::Video => video_rows(&players.videos(scope)),
             ContentKind::Music => music_rows(&players.music(scope)),
             ContentKind::Comic => comic_rows(&players.comics(scope)),
-            ContentKind::Photo => Vec::new(),
+            ContentKind::Photo => photo_rows(players.photo_mode),
         }
     }
 
@@ -200,7 +201,11 @@ impl PlayerSetting {
                 store.set_comics(scopes, None, &settings);
                 players.set_comics(scope.clone(), settings);
             }
-            ContentKind::Photo => {}
+            ContentKind::Photo => {
+                let mode = rows.first().and_then(|(_, mode)| value_in(&MODES, mode));
+                store.set_photo_mode(mode);
+                players.photo_mode = mode;
+            }
         }
         Ok(())
     }

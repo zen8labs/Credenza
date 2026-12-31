@@ -491,6 +491,12 @@ impl AppState {
                 self.settings.reset();
                 return self.start(&target, anew);
             }
+            Outcome::Slideshow => {
+                let slides = self.menu_slides()?;
+                // The viewer is about to have the screen.
+                self.settings.reset();
+                return Some(Effect::Slideshow(slides));
+            }
             Outcome::Favorite => {
                 let target = self.settings.menu_target()?.clone();
                 return self.toggle_favorite(&target);

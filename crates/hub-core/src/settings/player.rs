@@ -404,6 +404,18 @@ impl SettingsPages {
         })
     }
 
+    /// The same for photos.
+    pub(super) fn photo_mode(&self) -> Option<Row> {
+        let own = self.preferences.players.photo_mode;
+        let set = Changes {
+            own,
+            counts: own,
+            request: &SettingsRequest::PhotoMode,
+        };
+        let row = || self.mode_of(&set, |mode| mode);
+        self.preferences.decorates.then(row)
+    }
+
     /// The row for how much of the screen a game has, if that can be chosen.
     fn mode_row(&self, set: &Changes<'_, GameSettings>) -> Option<Row> {
         let row = || self.mode_of(set, |settings| &mut settings.mode);
