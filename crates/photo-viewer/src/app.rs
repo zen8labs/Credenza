@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use hub_input::{Assigned, Combo, Input, InputSource, Key, NavInput, Way};
+use hub_input::{Assigned, Combo, Control, Input, InputSource, Key, NavInput, Way};
 use hub_pipe::photo::{Asked, List, Said};
 use hub_pipe::{Heard, Pipe};
 use slint::{
@@ -19,6 +19,7 @@ use crate::menu::{self, Row};
 use crate::options::Options;
 use crate::pictures::{Picture, Pictures};
 use crate::press::{self, Press};
+use crate::slides::Choices;
 use crate::store::Store;
 use crate::turn::Turn;
 use crate::viewer::{Placed, Viewer};
@@ -30,6 +31,8 @@ const FRAME: Duration = Duration::from_millis(16);
 const MAX_FRAME: Duration = Duration::from_millis(50);
 /// ...but a slideshow goes by the clock, unless nothing was drawn at all.
 const MAX_WAIT: Duration = Duration::from_secs(1);
+/// How far the mouse has to go for somebody to be there, as tables shake.
+const TOUCHED: f32 = 10.0;
 
 /// The photos, of which there is at least one.
 struct Open {
@@ -72,6 +75,12 @@ pub struct App {
     decorated: Cell<bool>,
     /// Whether something of Hub is over the window, for which gamepads are.
     aside: Arc<AtomicBool>,
+    /// Whether nobody looks, and photos show until somebody is there.
+    idle: bool,
+    /// What was held on gamepads the last time, while that is so.
+    held_before: RefCell<Option<Vec<Control>>>,
+    /// Where the mouse was when they began to.
+    pointer: Cell<Option<(f32, f32)>>,
     shown: Cell<Shown>,
     /// When the last frame was, while something moves.
     last_frame: Cell<Option<Instant>>,
@@ -118,6 +127,9 @@ pub fn run(options: Options) -> Result<()> {
             .ok(),
         decorated: Cell::new(options.decorated),
         aside,
+        idle: options.idle,
+        held_before: RefCell::default(),
+        pointer: Cell::default(),
         shown: Cell::default(),
         last_frame: Cell::default(),
         held_key: RefCell::default(),
@@ -139,7 +151,7 @@ pub fn run(options: Options) -> Result<()> {
         Some(list) => files::read(list),
         None => files::find(&options.paths),
     })?;
-    if options.slideshow {
+    if options.slideshow || options.idle {
         app.start();
     }
     app.window.show().context("showing the window")?;
@@ -179,6 +191,9 @@ impl App {
         });
         self.follow_frames();
         self.window.on_back(with(|app| {
+            if app.wakes() {
+                return;
+            }
             app.input.borrow_mut().click_back();
             app.drain(false);
         }));
@@ -201,6 +216,12 @@ impl App {
         self.window.on_wheel(move |x, y| {
             if let Some(app) = this.upgrade() {
                 app.turn_wheel(x, y);
+            }
+        });
+        let this = self.this.clone();
+        self.window.on_pointer(move |x, y| {
+            if let Some(app) = this.upgrade() {
+                app.follow_pointer(x, y);
             }
         });
         let this = self.this.clone();
@@ -264,10 +285,21 @@ impl App {
             // The window may be gone.
             let _ = weak.upgrade_in_event_loop(|window| window.invoke_arrived());
         })?;
-        let mut viewer = Viewer::new(paths.len(), found.start, self.screen());
+        let start = match self.idle {
+            true => fastrand::usize(..paths.len()),
+            false => found.start,
+        };
+        let mut viewer = Viewer::new(paths.len(), start, self.screen());
         viewer.set_favorites(found.favorites.map(|places| places.into_iter().collect()));
         if let Some(store) = &self.store {
             viewer.set_choices(store.choices());
+        }
+        if self.idle {
+            viewer.set_choices(Choices {
+                shuffle: true,
+                repeat: true,
+                ..viewer.choices()
+            });
         }
         viewer.set_clips(found.clips.into_iter().map(|(clip, _)| clip).collect());
         for broken in found.broken {
@@ -309,6 +341,11 @@ impl App {
                         input.set_away(app.aside.load(Ordering::Relaxed));
                         input.update(Instant::now())
                     };
+                    // Any button counts then, whether it means something here or not.
+                    if app.idle && (app.is_touched() || any) {
+                        app.quit();
+                        return;
+                    }
                     let gamepad = app.input.borrow().active() == Combo::Gamepad;
                     app.window.set_gamepad(gamepad);
                     let held = app.input.borrow().held().and_then(press::of);
@@ -335,6 +372,34 @@ impl App {
         }
     }
 
+    /// Ends photos that show while nobody looks, as somebody is there. Returns whether that is so:
+    /// what they did means nothing else then.
+    fn wakes(&self) -> bool {
+        if self.idle {
+            self.quit();
+        }
+        self.idle
+    }
+
+    /// Whether something is held on a gamepad that was not before, or the button in the middle was
+    /// pressed. What was held from the beginning may be stuck.
+    fn is_touched(&self) -> bool {
+        let mut input = self.input.borrow_mut();
+        let held = input.all_held();
+        let before = self.held_before.replace(Some(held.clone()));
+        let is_new = before.is_some_and(|before| held.iter().any(|it| !before.contains(it)));
+        input.take_guide() || is_new
+    }
+
+    /// Takes in where the mouse is, which the system also says once when the window opens.
+    fn follow_pointer(&self, x: f32, y: f32) {
+        let from = self.pointer.get().unwrap_or((x, y));
+        self.pointer.set(Some(from));
+        if (x - from.0).hypot(y - from.1) >= TOUCHED {
+            self.wakes();
+        }
+    }
+
     fn is_menu_open(&self) -> bool {
         let open = self.open.borrow();
         open.as_ref()
@@ -342,6 +407,9 @@ impl App {
     }
 
     fn click(&self, press: Press) {
+        if self.wakes() {
+            return;
+        }
         if self.has_mouse() {
             // Beside the menu there is nothing but that to close.
             let beside = matches!(press, Press::Previous | Press::Next | Press::Menu);
@@ -354,6 +422,9 @@ impl App {
     }
 
     fn key(&self, text: &str, repeated: bool) {
+        if self.wakes() {
+            return;
+        }
         let mut pressed = None;
         if let Some(press) = own_key(text) {
             if self.has_mouse() {
@@ -383,6 +454,9 @@ impl App {
 
     /// Makes the photo larger and smaller, or goes through the menu.
     fn turn_wheel(&self, x: f32, y: f32) {
+        if self.wakes() {
+            return;
+        }
         self.input.borrow_mut().turn_wheel(x, y);
         loop {
             let next = self.input.borrow_mut().poll();

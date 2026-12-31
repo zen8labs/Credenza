@@ -3,6 +3,7 @@ Credenza has a photo viewer of its own, for JPEG, PNG, WebP, HEIC and AVIF. It n
 - [Albums](#albums)
 - [Videos](#videos)
 - [Slideshow](#slideshow)
+- [Screensaver](#screensaver)
 - [Controls](#controls)
 - [HEIC](#heic)
 - [Using it without Credenza](#using-it-without-credenza)
@@ -40,6 +41,19 @@ The menu of the viewer has its settings, which are kept for the next time:
 
 Left and Right still go to the photo before or after. Videos are played to the end, then the slideshow goes on; **B** stops it at that video. The screen stays on. Music goes on and pauses for videos, so start an album first for a slideshow with music; the [overlay](Decorated-Mode-and-Overlay#overlay) changes the track.
 
+## Screensaver
+
+Credenza can show your photos while nobody uses it. This is off until you turn it on in **Settings › Photos**:
+
+| | |
+|---|---|
+| **Screensaver** | After how many minutes without a button, key or mouse |
+| **Screensaver photos** | All photos, the favorites, or one album or collection |
+
+They come in a random order, with the time per photo of the slideshow. Any button, key or movement of the mouse ends it, does nothing else, and you are back where you were. Music goes on.
+
+It never starts while a game, a video or anything else is open, or while you are in another window. It leaves out videos, what you have hidden, and albums and collections that you took off the **Photos** tab.
+
 ## Controls
 
 | | Gamepad | Keyboard | Mouse |
@@ -75,4 +89,4 @@ A build from source also gives you the viewer as a program of its own:
 photo-viewer [options] <file or folder>...
 ```
 
-A folder stands for all photos in it. A single file is shown with those beside it. Videos are left out. `--slideshow` starts one, `--decorated` puts photos in frames, and `--windowed` opens a window instead of the full screen.
+A folder stands for all photos in it. A single file is shown with those beside it. Videos are left out. `--slideshow` starts one, `--idle` one in a random order that any key ends, `--decorated` puts photos in frames, and `--windowed` opens a window instead of the full screen.

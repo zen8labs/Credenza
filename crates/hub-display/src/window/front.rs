@@ -1,15 +1,36 @@
 //! Bringing a window to the front. A window cannot take the focus by itself; a new one can have
 //! it, with what the system gave whoever asked for it.
 
-use slint::winit_030::WinitWindowAccessor;
+use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::winit::platform::startup_notify::set_activation_token_env;
 use slint::winit_030::winit::window::ActivationToken;
+use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint_interpreter::{ComponentHandle, ComponentInstance};
 
 /// Whether `window` is what the user is using now.
 pub fn has_focus(window: &ComponentInstance) -> bool {
     let window = window.window();
     window.with_winit_window(|window| window.has_focus()) == Some(true)
+}
+
+/// Has `used` called whenever a key, the mouse or a finger does anything in `window`, whether that means
+/// something there or not.
+pub fn on_use(window: &ComponentInstance, used: impl Fn() + 'static) {
+    window.window().on_winit_window_event(move |_, event| {
+        let is_use = match event {
+            WindowEvent::KeyboardInput { is_synthetic, .. } => !is_synthetic,
+            WindowEvent::Ime(_)
+            | WindowEvent::MouseInput { .. }
+            | WindowEvent::MouseWheel { .. }
+            | WindowEvent::CursorMoved { .. }
+            | WindowEvent::Touch(_) => true,
+            _ => false,
+        };
+        if is_use {
+            used();
+        }
+        EventResult::Propagate
+    });
 }
 
 /// How wide and high the screen is that `window` is on, in pixels.

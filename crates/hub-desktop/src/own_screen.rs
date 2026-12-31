@@ -136,6 +136,7 @@ pub struct OwnScreen {
     reports: Receiver<Report>,
     /// Whether it fills the screen of the desktop.
     fills: Cell<bool>,
+    has_focus: Cell<bool>,
     /// What ended before Hub, which nobody had asked for.
     lost: Cell<Option<&'static str>>,
 }
@@ -165,6 +166,7 @@ impl OwnScreen {
             running: supervisor.start(&plan, Box::new(report)),
             reports,
             fills: Cell::new(!windowed),
+            has_focus: Cell::new(true),
             lost: Cell::default(),
         };
         let until = Instant::now() + OPENS_WITHIN;
@@ -229,6 +231,16 @@ impl OwnScreen {
     pub fn fill(&self, on: bool) {
         self.fills.set(on);
         self.say(compositor::fullscreen(on));
+    }
+
+    /// Whether the user is in its window. Without a desktop there is nothing else to be in.
+    pub fn has_focus(&self) -> bool {
+        self.has_focus.get()
+    }
+
+    /// Takes in what it says about that.
+    pub fn set_focus(&self, on: bool) {
+        self.has_focus.set(on);
     }
 
     pub fn fills(&self) -> bool {

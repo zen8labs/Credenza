@@ -29,9 +29,9 @@ mod wheel;
 use std::collections::{BTreeMap, VecDeque};
 use std::time::Instant;
 
-use hub_traits::{Control, Gamepad, Pressed, Target};
+use hub_traits::{Gamepad, Pressed, Target};
 // For programs that need no more of hub-traits than what comes out of here.
-pub use hub_traits::{InputSource, Key, NavInput, Way};
+pub use hub_traits::{Control, InputSource, Key, NavInput, Way};
 use sdl3::joystick::{Joystick, JoystickId};
 
 use assign::{Assignment, Step};
@@ -240,6 +240,11 @@ impl Input {
     /// Whether the button in the middle of a gamepad was pressed.
     pub fn take_guide(&mut self) -> bool {
         self.pads.as_mut().is_some_and(Pads::take_guide)
+    }
+
+    /// Everything that is held on the gamepads, whatever that means here.
+    pub fn all_held(&self) -> Vec<Control> {
+        self.pads.iter().flat_map(Pads::held).collect()
     }
 
     /// Whether the devices are left to another program; see [`away`](Self::away).

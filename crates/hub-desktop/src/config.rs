@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use hub_core::{
     ACCENTS, ClockStyle, ContentKind, DELAYS, DateStyle, DisplayChoice, DisplayMode, FolderUse,
-    GamepadStyle, KeyLayout, KeyboardStyle, Language, MouseStyle, Music, MusicPlace, Output, RATES,
-    RETROARCH, SCROLLS, SIZES, SPEEDS, Scope, Service, System, TimeStyle, TimeZone, Vibration,
-    Volumes,
+    GamepadStyle, IDLE_MINUTES, IdleShow, KeyLayout, KeyboardStyle, Language, MouseStyle, Music,
+    MusicPlace, Output, RATES, RETROARCH, SCROLLS, SIZES, SPEEDS, Scope, Service, System,
+    TimeStyle, TimeZone, Vibration, Volumes,
 };
 use hub_display::theme::look::default_theme;
 use hub_display::theme::package::Themes;
@@ -83,6 +83,8 @@ pub enum Setting {
     Key(Service),
     Folders(FolderUse),
     Theme(ContentKind),
+    /// After how long without anybody there photos show.
+    Screensaver,
     /// How all content of a type is played, or that of one console.
     Player(ContentKind, Option<System>, PlayerSetting),
 }
@@ -160,6 +162,7 @@ impl Setting {
         );
         all.extend(FolderUse::ALL.map(Self::Folders));
         all.extend(ContentKind::ALL.map(Self::Theme));
+        all.push(Self::Screensaver);
         for kind in ContentKind::ALL {
             let player = PlayerSetting::all(kind, false);
             all.extend(player.map(|setting| Self::Player(kind, None, setting)));
@@ -228,6 +231,7 @@ impl Setting {
                 format!("folders.{of}")
             }
             Self::Theme(kind) => format!("theme.{}", slot(*kind)),
+            Self::Screensaver => "photos.screensaver".into(),
             Self::Player(kind, None, setting) => format!("{}.{}", slot(*kind), setting.name()),
             Self::Player(kind, Some(system), setting) => {
                 let system = system.short_name();
@@ -449,6 +453,10 @@ impl Config<'_> {
             Setting::Theme(kind) => {
                 let theme = settings.theme(*kind);
                 theme.unwrap_or_else(|| default_theme(*kind)).into()
+            }
+            Setting::Screensaver => {
+                let after = settings.idle().after;
+                after.map_or_else(|| OFF.into(), number)
             }
             Setting::Player(_, _, player) => {
                 let players = self.storage.players.borrow();
@@ -681,6 +689,16 @@ impl Config<'_> {
                 let theme = value.unwrap_or_else(|| default_theme(kind)).to_string();
                 self.check_theme(kind, &theme)?;
                 change(move |storage| storage.settings.borrow_mut().set_theme(kind, &theme))
+            }
+            Setting::Screensaver => {
+                let after = value.filter(|value| *value != OFF);
+                let after = after.map(|value| number_of(value, IDLE_MINUTES));
+                let after = after.transpose()?;
+                change(move |storage| {
+                    let mut settings = storage.settings.borrow_mut();
+                    let photos = settings.idle().photos;
+                    settings.set_idle(&IdleShow { after, photos });
+                })
             }
             Setting::Player(_, _, player) => {
                 if let Some(value) = value {

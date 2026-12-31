@@ -2,7 +2,7 @@
 
 > Viết bằng tiếng Việt như các kế hoạch trước. Mã, chú thích, commit và tài liệu khác vẫn bằng tiếng Anh.
 
-**Trạng thái (2026-12-31):** đang làm. Giai đoạn 0 xong, thiết kế đứng vững, mục 3 và 4 đã sửa theo số đo.
+**Trạng thái (2026-12-31):** giai đoạn 0–5 xong, mỗi giai đoạn một nhánh, chưa gộp vào `main`. Còn lại là mục 7 và quyết định về H.265 cho bản image.
 
 ## 1. Mục tiêu
 
@@ -231,10 +231,13 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 
 **Mục tiêu:** Hub để không thì TV thành khung ảnh.
 
-- [ ] **5.1** Sau số phút người dùng chọn, chiếu bộ sưu tập họ chọn. Mặc định tắt.
-- [ ] **5.2** Bấm nút nào cũng về đúng chỗ cũ, và nút đó không làm gì khác.
+- [x] **5.1** Sau số phút người dùng chọn, chiếu bộ sưu tập họ chọn. Mặc định tắt.
+- [x] **5.2** Bấm nút nào cũng về đúng chỗ cũ, và nút đó không làm gì khác.
+  *Đã thử* trong máy ảo: giữ A 3 giây, B, Start, Select, Guide, hướng lên, Enter, Shift, chuột. Lần nào màn hình của Hub cũng trùng từng điểm ảnh với lúc trước.
 
 **Xong khi** không bao giờ hiện lên khi đang có game, video, hay ảnh người dùng đã ẩn.
+
+*Đã thử* trong máy ảo, đặt 1 phút: không hiện khi đang mở video, game, game có overlay, truyện, ảnh, cửa sổ nhạc, và khi đang ở cửa sổ khác của desktop. Ảnh và album đã ẩn được kiểm bằng test. *Chưa rõ:* ở bản thử đầu có một lần quá 3 phút mà không hiện; nguyên nhân chưa tìm ra. Diễn lại đúng thao tác đó và mọi lượt chờ đủ giờ sau đó đều hiện. Bản cuối không còn tính nút đang giữ là đang dùng, vì nghi có nút bị kẹt, nhưng 67 lượt thử riêng không thấy nút nào kẹt.
 
 ## 6. Rủi ro
 

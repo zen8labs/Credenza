@@ -68,6 +68,8 @@ pub enum PlayerRequest {
     },
     /// To open the file-explorer.
     Explore(LaunchPlan),
+    /// To show photos while nobody is there.
+    Idle(LaunchPlan),
     /// To open the overlay over what has the screen, or to close it.
     Overlay,
     /// To stop what is playing.
@@ -240,6 +242,7 @@ impl Handoff {
             } if music.add(&listening.opening.tracks, next) => {}
             PlayerRequest::Start { .. }
             | PlayerRequest::Open { .. }
+            | PlayerRequest::Idle(_)
             | PlayerRequest::Listen { .. }
             | PlayerRequest::Add { .. }
                 if self.playing.borrow().is_some() => {}
@@ -261,16 +264,23 @@ impl Handoff {
                 if !matches!(player, ContentKind::Comic | ContentKind::Photo) {
                     music.interrupt();
                 }
-                self.start(item.title.clone(), Some((item, player)), plan, frame);
+                let title = item.title.clone();
+                self.start(title, (Some(item), Some(player)), plan, frame);
+            }
+            // Without an item: Hub stays where it is, whichever photo shows.
+            PlayerRequest::Idle(plan) => {
+                let title = self.storage.texts().settings.screensaver;
+                self.start(title.into(), (None, Some(ContentKind::Photo)), plan, None);
+                self.session.set_idle();
             }
             PlayerRequest::Open { name, plan, frame } => {
                 music.interrupt();
-                self.start(name, None, plan, frame);
+                self.start(name, (None, None), plan, frame);
             }
             // It makes no sound, so the music goes on.
             PlayerRequest::Explore(plan) => {
                 let title = self.storage.texts().settings.files;
-                self.start(title.into(), None, plan, None);
+                self.start(title.into(), (None, None), plan, None);
                 if let Some(playing) = &mut *self.playing.borrow_mut() {
                     playing.changes_files = true;
                 }
@@ -318,16 +328,15 @@ impl Handoff {
         listening.1 = false;
     }
 
-    /// Has the player of `plan` take the screen, or a part of it if the `frame` says so. An item is
-    /// given with the type whose player that is.
+    /// Has the player of `plan` take the screen, or a part of it if the `frame` says so. The `player`
+    /// is the type whose player that is.
     fn start(
         &self,
         title: String,
-        item: Option<(KeptItem, ContentKind)>,
+        (item, player): (Option<KeptItem>, Option<ContentKind>),
         plan: LaunchPlan,
         frame: Option<Frame>,
     ) {
-        let (item, player) = item.unzip();
         let id = item.as_ref().map(|item| item.id);
         self.release(&title, id, player);
         let (plan, framed) = match &self.screen {
@@ -582,6 +591,7 @@ impl Handoff {
     fn follow_photo(&self, playing: &mut Playing, lines: &[String]) {
         for said in photo::said(lines.iter().map(|line| &**line)) {
             match said {
+                photo::Said::Showing { .. } if playing.item.is_none() => {}
                 photo::Said::Showing { path } => {
                     let item = self.session.follow_photo(&path);
                     if playing.shown != Some(item.id) {
@@ -703,7 +713,7 @@ impl Handoff {
                 let (item, plan) = self.session.play_clip(&path);
                 self.music.interrupt();
                 let title = item.title.clone();
-                let item = Some((item, ContentKind::Video));
+                let item = (Some(item), Some(ContentKind::Video));
                 self.start(title, item, plan, Some(Frame::whole()));
                 if let Some(playing) = &mut *self.playing.borrow_mut() {
                     playing.next = Some(Next::Photos { path, order });
@@ -715,7 +725,8 @@ impl Handoff {
                 // They may be gone.
                 if let Some((item, plan)) = self.session.look_again((&path, is_broken), order) {
                     let title = item.title.clone();
-                    self.start(title, Some((item, ContentKind::Photo)), plan, None);
+                    let item = (Some(item), Some(ContentKind::Photo));
+                    self.start(title, item, plan, None);
                 }
             }
         }
@@ -744,8 +755,10 @@ impl Handoff {
 
     /// Lets go of everything needed by the player, which is that of this type if it plays something.
     fn release(&self, title: &str, item: Option<ItemId>, player: Option<ContentKind>) {
+        // Nobody is there: every button is to wake Hub, and nothing has to wait.
+        let is_idle = item.is_none() && player == Some(ContentKind::Photo);
         // The overlay is for what is played.
-        let has_overlay = player.is_some();
+        let has_overlay = player.is_some() && !is_idle;
         // A display may wait for the frames of these.
         let own_pace = matches!(player, Some(ContentKind::Game | ContentKind::Video));
         if let Some(screen) = &self.screen {
@@ -754,7 +767,9 @@ impl Handoff {
             screen.say(compositor::plays(key, own_pace));
         }
         self.session.set_playing(title, item);
-        self.frontend.pause_installs();
+        if !is_idle {
+            self.frontend.pause_installs();
+        }
         if own_pace {
             self.frontend.thumbnails().pause(true);
         }

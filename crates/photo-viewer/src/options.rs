@@ -14,6 +14,8 @@ A folder stands for all photos in it. A single file is shown with those beside i
 
   --list <file>                        the photos that are listed in this file instead
   --slideshow                          begins one
+  --idle                               begins one in a random order, which ends as soon as
+                                       anything is pressed or moved
   --decorated                          smaller, in a frame on a wall
   --windowed                           in a window rather than the whole screen
   --stdio                              speak to Hub over the standard input and output
@@ -31,6 +33,7 @@ pub struct Options {
     pub paths: Vec<PathBuf>,
     pub list: Option<PathBuf>,
     pub slideshow: bool,
+    pub idle: bool,
     pub decorated: bool,
     pub windowed: bool,
     pub stdio: bool,
@@ -44,6 +47,7 @@ impl Options {
             paths: Vec::new(),
             list: None,
             slideshow: false,
+            idle: false,
             decorated: false,
             windowed: false,
             stdio: false,
@@ -56,6 +60,7 @@ impl Options {
             };
             match argument.to_str() {
                 Some("--slideshow") => options.slideshow = true,
+                Some("--idle") => options.idle = true,
                 Some("--decorated") => options.decorated = true,
                 Some("--windowed") => options.windowed = true,
                 Some("--stdio") => options.stdio = true,
@@ -91,6 +96,7 @@ mod tests {
     fn every_option_is_read() {
         let options = parse(&[
             "--slideshow",
+            "--idle",
             "--decorated",
             "--windowed",
             "a b",
@@ -102,6 +108,7 @@ mod tests {
             paths: vec!["a b".into(), "c.jpg".into()],
             list: None,
             slideshow: true,
+            idle: true,
             decorated: true,
             windowed: true,
             stdio: false,

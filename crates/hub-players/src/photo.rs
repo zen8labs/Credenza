@@ -27,6 +27,8 @@ pub struct Shown {
 pub struct Way {
     /// Whether they go on by themselves.
     pub slideshow: bool,
+    /// Whether that is for a room where nobody is, and ends with the first press.
+    pub idle: bool,
     /// Whether the slideshow goes on after the first one, a video that was played, and the order
     /// it has then, as [`Said::Play`] has it.
     pub after: Option<Vec<usize>>,
@@ -79,9 +81,10 @@ impl PhotoViewer {
             .arg(list)
             .file(list, listed)
             .piped(hub_pipe::quit());
-        let plan = match way.slideshow {
-            true => plan.arg("--slideshow"),
-            false => plan,
+        let plan = match (way.idle, way.slideshow) {
+            (true, _) => plan.arg("--idle"),
+            (false, true) => plan.arg("--slideshow"),
+            (false, false) => plan,
         };
         let plan = match way.mode {
             Mode::Decorated => plan.arg("--decorated"),
@@ -163,6 +166,7 @@ mod tests {
             (photos, 1),
             Way {
                 slideshow: true,
+                idle: false,
                 after: None,
                 mode: Mode::Decorated,
             },

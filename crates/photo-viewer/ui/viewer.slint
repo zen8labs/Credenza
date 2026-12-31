@@ -264,6 +264,8 @@ export component ViewerWindow inherits Window {
     callback click(float);
     // The mouse went so many pixels while its button was down.
     callback drag(float, float);
+    // Where the mouse is now.
+    callback pointer(float, float);
     callback wheel(length, length);
     callback back();
     callback pick(int);
@@ -366,6 +368,7 @@ export component ViewerWindow inherits Window {
         pointer-event(event) => {
             if (event.kind == PointerEventKind.move) {
                 root.pointer-moved = true;
+                root.pointer(self.mouse-x / 1phx, self.mouse-y / 1phx);
                 hide.restart();
             }
             if (event.kind == PointerEventKind.down) {

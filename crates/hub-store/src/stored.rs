@@ -340,7 +340,7 @@ impl From<&Shelf> for StoredShelf {
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-enum StoredWhich {
+pub(crate) enum StoredWhich {
     All(StoredKind),
     Favorites(StoredKind),
     One(StoredGroup),

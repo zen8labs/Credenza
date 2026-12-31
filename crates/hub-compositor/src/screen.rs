@@ -535,6 +535,7 @@ impl Screen {
     /// Takes in whether the window has the keyboard.
     pub fn focus(&mut self, on: bool) {
         self.has_focus = on;
+        self.say(&Said::Focus { on });
         if !on {
             self.let_go_of_keys();
         }

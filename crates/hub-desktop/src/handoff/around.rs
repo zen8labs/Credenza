@@ -180,6 +180,7 @@ impl Handoff {
                     }
                 }
                 Said::Overlay => self.over.asked.set(true),
+                Said::Focus { on } => screen.set_focus(on),
             }
         }
         self.frontend.follow_display();

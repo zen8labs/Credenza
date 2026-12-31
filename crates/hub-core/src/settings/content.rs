@@ -1,5 +1,6 @@
 //! The page of a content type, and its themes.
 
+use crate::idle::{IDLE_MINUTES, IdleShow};
 use crate::library::ContentKind;
 
 use super::{Action, Page, Row, SettingsPages, SettingsRequest, Step, ThemeField, ViewControl};
@@ -46,6 +47,7 @@ impl SettingsPages {
             ContentKind::Comic => rows.extend(self.comic_rows()),
             ContentKind::Photo => {
                 rows.extend(self.photo_mode());
+                rows.extend(self.idle_rows());
                 let not_shown = preferences.photos_not_shown;
                 if not_shown > 0 {
                     let row = Row::new(texts.photos_not_shown, Action::Nothing);
@@ -54,6 +56,37 @@ impl SettingsPages {
             }
         }
         rows
+    }
+
+    /// When photos show by themselves, and which if they do.
+    fn idle_rows(&self) -> Vec<Row> {
+        let texts = &self.texts().settings;
+        let idle = &self.preferences.idle;
+        let all: Vec<_> = [None].into_iter().chain(IDLE_MINUTES.map(Some)).collect();
+        let after = self.choice(
+            texts.screensaver,
+            &all,
+            idle.after,
+            |after| after.map_or_else(|| texts.off.into(), texts.minutes),
+            |after| {
+                let photos = idle.photos.clone();
+                SettingsRequest::Idle(IdleShow { after, photos })
+            },
+        );
+        if idle.after.is_none() {
+            return vec![after];
+        }
+        let choices = self.of_photos.iter().map(|(title, photos)| {
+            let request = SettingsRequest::Idle(IdleShow {
+                photos: photos.clone(),
+                ..idle.clone()
+            });
+            Row::new(title, Action::Finish(request)).chosen(*photos == idle.photos)
+        });
+        let mut titles = self.of_photos.iter();
+        let title = titles.find(|(_, photos)| *photos == idle.photos);
+        let photos = Row::new(texts.screensaver_photos, Action::Choose(choices.collect()));
+        vec![after, photos.value(title.map_or("", |(title, _)| title))]
     }
 
     /// Whether the user can choose how the tab for `kind` shows its collections.

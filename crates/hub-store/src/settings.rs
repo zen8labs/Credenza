@@ -6,15 +6,15 @@ use std::sync::Arc;
 
 use hub_core::{
     ClockStyle, ContentKind, DateStyle, DisplayChoice, DisplayMode, Driver, FolderUse,
-    GamepadStyle, KeyLayout, KeyboardStyle, Language, Layout, MouseStyle, Music, MusicPlace,
-    Output, PcGame, Query, Service, TimeStyle, TimeZone, Vibration, Volumes,
+    GamepadStyle, IdleShow, KeyLayout, KeyboardStyle, Language, Layout, MouseStyle, Music,
+    MusicPlace, Output, PcGame, Query, Service, TimeStyle, TimeZone, Vibration, Volumes, Which,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::players::{name_in, value_in};
-use crate::stored::{StoredLayout, StoredQuery, kind_key, service_key};
+use crate::stored::{StoredLayout, StoredQuery, StoredWhich, kind_key, service_key};
 use crate::{Store, StoreError};
 
 const ONLINE: &str = "online";
@@ -40,6 +40,8 @@ const DISPLAYS: &str = "displays";
 const MOUSE: &str = "mouse";
 const GAMEPADS: &str = "gamepads";
 const LAYOUT: &str = "layout";
+const IDLE_AFTER: &str = "idle.after";
+const IDLE_PHOTOS: &str = "idle.photos";
 const VIEWS: &str = "views";
 
 const CLOCKS: [(ClockStyle, &str); 3] = [
@@ -356,6 +358,22 @@ impl Settings {
         self.put_json(OVERLAY_KEY, Some(on));
     }
 
+    /// The photos that show while nobody uses Hub.
+    pub fn idle(&self) -> IdleShow {
+        let photos: Option<StoredWhich> = self.json(IDLE_PHOTOS);
+        IdleShow {
+            after: self.json(IDLE_AFTER),
+            photos: photos.map_or_else(|| IdleShow::default().photos, Which::from),
+        }
+    }
+
+    pub fn set_idle(&mut self, idle: &IdleShow) {
+        self.put_json(IDLE_AFTER, idle.after);
+        let is_usual = idle.photos == IdleShow::default().photos;
+        let photos = (!is_usual).then(|| StoredWhich::from(&idle.photos));
+        self.put_json(IDLE_PHOTOS, photos);
+    }
+
     /// Whether the codec of Cisco is wanted where one is lacking.
     pub fn has_codec(&self) -> bool {
         self.json(HAS_CODEC).unwrap_or(true)
@@ -618,7 +636,7 @@ fn key_name(service: Service) -> String {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use hub_core::{Group, GroupKind, Places, Section, Selector, Shelf, ViewType, Which};
+    use hub_core::{Group, GroupKind, Places, Section, Selector, Shelf, ViewType};
 
     use super::*;
 
@@ -728,6 +746,13 @@ pub(crate) mod tests {
         assert!(!settings.overlay_key());
         settings.set_overlay_key(true);
         assert!(settings.overlay_key());
+        assert_eq!(settings.idle(), IdleShow::default());
+        let idle = IdleShow {
+            after: Some(10),
+            photos: Which::One(Group::Photos("2024/Kyoto".into())),
+        };
+        settings.set_idle(&idle);
+        assert_eq!(settings.idle(), idle);
         assert!(settings.has_codec() && !settings.had_first_start());
         settings.set_codec(false);
         settings.end_first_start();

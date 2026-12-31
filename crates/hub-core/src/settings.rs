@@ -52,6 +52,7 @@ use crate::edits::{Edit, Field, Target};
 use crate::emulator::{Emulator, Offer, Upkeep};
 use crate::hardware;
 use crate::hidden::Hidden;
+use crate::idle::IdleShow;
 use crate::input::{GamepadStyle, InputStyle, KeyboardStyle, MouseStyle};
 use crate::language::{Language, Texts};
 use crate::layout::{Layout, Which};
@@ -154,6 +155,8 @@ pub struct Preferences {
     pub cores: Vec<Core>,
     /// The emulators besides the RetroArch that comes with Hub.
     pub emulators: Vec<Emulator>,
+    /// The photos that show while nobody uses Hub.
+    pub idle: IdleShow,
     /// How many photos are left out, as they cannot be shown on this machine.
     pub photos_not_shown: usize,
     /// Whether H.264 is played by the codec of Cisco. Nothing if this machine has one of its own.
@@ -435,6 +438,8 @@ pub enum SettingsRequest {
     Comic(Vec<Scope>, ComicSettings),
     /// Have photos on so much of the screen.
     PhotoMode(Option<Mode>),
+    /// Have these photos show while nobody uses Hub, or none.
+    Idle(IdleShow),
     /// Play music like this. The same goes for the scopes.
     Listening(Vec<Scope>, MusicSettings),
     /// Play videos like this. The same goes for the scopes.
@@ -757,6 +762,8 @@ pub(crate) struct SettingsPages {
     names: Names,
     /// What the games for the PC are called in the library, by their programs.
     pc_titles: HashMap<PathBuf, String>,
+    /// The collections with photos that are on their tab, and what they are called there.
+    of_photos: Vec<(String, Which)>,
     /// What the menu showing is about; `None` for the settings themselves.
     subject: Option<Subject>,
     /// The picture or video of the screen that it is about instead: what that shows, and its
@@ -800,6 +807,7 @@ impl SettingsPages {
             preferences: Preferences::default(),
             names: Names::default(),
             pc_titles: HashMap::new(),
+            of_photos: Vec::new(),
             subject: None,
             capture: None,
             fixed: None,
@@ -920,6 +928,11 @@ impl SettingsPages {
             }
             None => {}
         }
+    }
+
+    /// Takes the collections with photos, and what they are called.
+    pub(crate) fn set_of_photos(&mut self, of_photos: Vec<(String, Which)>) {
+        self.of_photos = of_photos;
     }
 
     pub(crate) fn set_pc_titles(&mut self, titles: HashMap<PathBuf, String>) {

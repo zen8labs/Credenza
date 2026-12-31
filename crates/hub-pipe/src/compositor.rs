@@ -204,4 +204,6 @@ pub enum Said {
     Shown,
     /// Shift+Tab was pressed, which the player does not hear if it was started so.
     Overlay,
+    /// The user went to the window of the compositor on the desktop, or to another one.
+    Focus { on: bool },
 }

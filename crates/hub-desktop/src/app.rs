@@ -13,6 +13,7 @@ use hub_display::theme::look::{Look, Opened};
 use hub_display::theme::package::Themes;
 use hub_display::theme::reload::{self, Watched};
 use hub_display::window::boot::{Boot, Stage};
+use hub_display::window::front;
 use hub_display::window::render::{FRAME, SlintRenderer, set, shared};
 use hub_display::window::screen::Screen;
 use hub_display::window::zoom::{self, Zoom};
@@ -140,6 +141,8 @@ impl App {
                 let then = move || session.tick();
                 input.take_keys(window, then.clone())?;
                 input.take_mouse(window, then)?;
+                let used = input.clone();
+                front::on_use(window, move || used.note_use());
                 // Text typed on a real keyboard, which does not come as navigation.
                 type Take = fn(&Session, &str);
                 let callbacks: [(_, Take); 2] = [
@@ -233,6 +236,7 @@ impl App {
                 gamepad_session.sounds().update();
                 if booting.borrow().is_none() {
                     gamepad_session.play_music();
+                    frontend.follow_idle();
                 }
                 if !any {
                     return;

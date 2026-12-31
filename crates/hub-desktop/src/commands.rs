@@ -128,10 +128,12 @@ impl Commands {
         let done = match command {
             // What is being played is not to be covered.
             Command::Show { token } => self.is_free().map(|()| {
+                self.session.wake();
                 self.frontend.appearance().bring_up(token);
                 String::new()
             }),
             Command::Open { tab, token } => self.open(&tab).map(|()| {
+                self.session.wake();
                 self.frontend.appearance().bring_up(token);
                 String::new()
             }),
@@ -226,6 +228,10 @@ impl Commands {
                 let missing = || Err(format!("{shown} is not in the library"));
                 return (!is_scanning).then(missing);
             };
+            if session.is_idle() {
+                session.wake();
+                return None;
+            }
             *started = Some(Started {
                 item,
                 at: Instant::now(),

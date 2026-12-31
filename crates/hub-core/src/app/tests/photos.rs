@@ -1,4 +1,8 @@
 use super::*;
+use crate::hidden::Hidden;
+use crate::idle::IdleShow;
+use crate::layout::{Places, Which};
+use crate::settings::Preferences;
 use crate::taken::Taken;
 use crate::time::DateStyle;
 
@@ -252,4 +256,57 @@ fn an_album_is_shown_by_a_photo_rather_than_by_a_video() {
     let entries = app.view().entries;
     let covers: Vec<_> = entries.iter().map(|card| card.cover.clone()).collect();
     assert_eq!(covers, [Some("/covers/b".into()), Some("/covers/b".into())]);
+}
+
+#[test]
+fn while_nobody_is_there_only_photos_show_that_are_on_the_tab() {
+    let old = Which::One(Group::Photos("2019/Đà Lạt".into()));
+    let mut app = photos();
+    let mut items = app.library().items().to_vec();
+    let details = ItemDetails::Photo {
+        album: Some("2024/Đà Lạt".into()),
+        taken: None,
+        is_clip: true,
+    };
+    items.push(LibraryItem::new("clip", "/p/clip.mp4", None, details));
+    app.replace_library(Library::from_items(items));
+    let shown = |app: &AppState| {
+        let photos = app.idle_photos().into_iter();
+        let mut titles: Vec<_> = photos.map(|photo| photo.title.to_string()).collect();
+        titles.sort();
+        titles.join(" ")
+    };
+    assert_eq!(shown(&app), "DSC1 DSC2 IMG_1 IMG_2 IMG_3 scan");
+
+    let mut layout = Layout::default();
+    let places = Places {
+        tab: false,
+        home: false,
+    };
+    layout.set_places(old.clone(), places);
+    app.rearrange(layout);
+    assert_eq!(shown(&app), "IMG_1 IMG_2 IMG_3 scan");
+
+    // What the user hides is nowhere.
+    let hidden = app
+        .library()
+        .items()
+        .iter()
+        .find(|item| &*item.title == "scan");
+    app.set_hidden(Hidden::new(vec![hidden.unwrap().kept()]));
+    assert_eq!(shown(&app), "IMG_1 IMG_2 IMG_3");
+
+    let choose = |app: &mut AppState, photos| {
+        let after = Some(5);
+        app.set_preferences(Preferences {
+            idle: IdleShow { after, photos },
+            ..Preferences::default()
+        });
+    };
+    let new = Which::One(Group::Photos("2024/Đà Lạt".into()));
+    choose(&mut app, new);
+    assert_eq!(shown(&app), "IMG_1 IMG_2 IMG_3");
+    // An album that was chosen before it was taken off the tab.
+    choose(&mut app, old);
+    assert_eq!(shown(&app), "");
 }

@@ -40,6 +40,7 @@ mod genres;
 mod hardware;
 pub mod hidden;
 pub mod hub;
+mod idle;
 mod input;
 pub mod language;
 pub mod layout;
@@ -87,6 +88,7 @@ pub use genres::Genre;
 pub use hardware::{Part, PartKind, PartState};
 pub use hidden::Hidden;
 pub use hub::{Flow, Hub, TickOutcome};
+pub use idle::{IDLE_MINUTES, IdleShow};
 pub use input::{
     DEAD_ZONES, DELAYS, GamepadStyle, InputStyle, KeyLayout, KeyboardStyle, LayoutChoice,
     MouseStyle, RATES, SCROLLS, SPEEDS, Vibration,

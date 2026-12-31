@@ -7,6 +7,7 @@ use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::Duration;
 use std::time::Instant;
 
 use anyhow::{Context, Result};
@@ -75,6 +76,8 @@ pub struct Session {
     photos_not_shown: Cell<usize>,
     /// How many times the screen was handed over.
     handoffs: Cell<u32>,
+    /// Whether what has the screen is only there as nobody uses Hub.
+    is_idle: Cell<bool>,
     /// What went wrong with what was played last, if anything did.
     failure: RefCell<Option<String>>,
     /// The photos that were shown last.
@@ -111,6 +114,7 @@ impl Session {
             on_player: OnceCell::new(),
             photos_not_shown: Cell::default(),
             handoffs: Cell::default(),
+            is_idle: Cell::default(),
             failure: RefCell::default(),
             looked_at: RefCell::default(),
             broken_clips: RefCell::default(),
@@ -183,8 +187,30 @@ impl Session {
         self.hub.borrow().state().is_playing()
     }
 
-    /// What an external player has on the screen: its type, if that is known, and its name.
+    /// Whether photos show as nobody uses Hub.
+    pub fn is_idle(&self) -> bool {
+        self.is_idle.get()
+    }
+
+    pub fn set_idle(&self) {
+        self.is_idle.set(true);
+    }
+
+    /// Ends such photos, which are gone a moment later.
+    pub fn wake(&self) {
+        if self.is_idle()
+            && let Some(handler) = self.on_player.get()
+        {
+            handler(PlayerRequest::Stop);
+        }
+    }
+
+    /// What an external player has on the screen: its type, if that is known, and its name. Not
+    /// photos that show as nobody uses Hub.
     pub fn on_screen(&self) -> Option<(Option<ContentKind>, String)> {
+        if self.is_idle() {
+            return None;
+        }
         let hub = self.hub.borrow();
         let (kind, title) = hub.state().on_screen()?;
         Some((kind, title.into()))
@@ -248,6 +274,7 @@ impl Session {
 
     /// Says that no external player has the screen any more.
     pub fn end_playing(&self) {
+        self.is_idle.set(false);
         self.hub.borrow_mut().end_playing();
         self.look();
     }
@@ -673,9 +700,9 @@ impl Session {
             self.broken_clips.borrow_mut().insert(item.id);
         }
         let way = photo::Way {
-            slideshow: false,
             after: order,
             mode: self.mode_of_photos(),
+            ..photo::Way::default()
         };
         Some((item, self.look_at((photos, start), way)))
     }
@@ -710,8 +737,8 @@ impl Session {
         self.broken_clips.take();
         let way = photo::Way {
             slideshow: true,
-            after: None,
             mode: self.mode_of_photos(),
+            ..photo::Way::default()
         };
         let plan = self.look_at((photos, start), way);
         handler(PlayerRequest::Start {
@@ -720,6 +747,30 @@ impl Session {
             plan,
             frame: None,
         });
+    }
+
+    /// How long nobody has to use Hub before photos show, if they are to.
+    pub fn idle_after(&self) -> Option<Duration> {
+        self.hub.borrow().state().preferences().idle.wait()
+    }
+
+    /// Shows the photos that are for when nobody uses Hub, if there are any.
+    pub fn show_idle(&self) {
+        let Some(handler) = self.on_player.get() else {
+            return;
+        };
+        let hub = self.hub.borrow();
+        let photos = hub.state().idle_photos();
+        if photos.is_empty() {
+            return;
+        }
+        tracing::info!(photos = photos.len(), "nobody is there");
+        let way = photo::Way {
+            idle: true,
+            mode: self.mode_of_photos(),
+            ..photo::Way::default()
+        };
+        handler(PlayerRequest::Idle(self.look_at((photos, 0), way)));
     }
 
     /// Has the music that `target` stands for added to what plays.

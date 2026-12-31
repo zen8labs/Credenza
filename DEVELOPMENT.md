@@ -866,6 +866,15 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   - *Full screen, always:* a clip is seconds long, and what decorated mode has around a film is about films.
   - *When it was recorded* is in MP4 and MOV files (`mvhd`), in UTC, or else in the name. *The small picture* is a frame from mpv, which `photo-viewer thumbnails` runs.
   - *Live Photos:* a clip of at most 16 MB beside a photo of the same name belongs to that, and is left out. If the photo cannot be shown on the machine, the clip is.
+- **0117 — While nobody uses Hub, photos can show, and the first press only ends them.** It is off until the user chooses after how many minutes, as photos are private and
+  the television is in a room. The `photo-viewer` shows them, started with `--idle`: a shuffled slideshow without an end, in which nothing means anything but that somebody is there.
+  - *Which:* all, the favorites, or one collection. Never a hidden one, nor those of a collection that is not on the tab, even if it was chosen before that; and no
+    videos, as a sound out of nowhere frightens.
+  - *When:* the clock is about what was pressed in Hub. It stands still while a player has the screen, with the overlay too, and on a desktop while another window is in
+    front, for which the `hub-compositor` says whether its own is. Not asked is the idle time of the desktop: a gamepad is no input to it.
+  - *Hub stays as it was:* no item is played, so nothing is remembered and the place does not change. Music goes on, and there is no overlay, whose button only wakes like the others.
+  - *For others nothing is played:* `credenza status` does not name it, and `play`, `open` and `show` end it first.
+  - *What was held all along wakes nobody,* and the mouse has to go 10 pixels, as a table that shakes is nobody either.
 - **0115 — When photos were taken is remembered, and their small pictures are made when they are in view.** A flat list that is scanned at every start (ADR-0017)
   is fine for photos, but opening 20,000 of them for their dates is not. So the database has the date of each, with the size and time of change that the file had; it
   is a cache, and may be deleted.

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::collections::{Contents, flatten, in_files};
 use crate::layout::Which;
-use crate::library::ContentKind;
+use crate::library::{ContentKind, LibraryItem};
 use crate::query::{Collection, Group, GroupKind, Query, compare_text};
 
 use super::AppState;
@@ -199,6 +199,46 @@ impl AppState {
             })
         });
         Parts { all, of_kind }
+    }
+
+    /// The collections on the tab for photos, and what they are called there.
+    pub(super) fn collections_of_photos(&self) -> Vec<(String, Which)> {
+        let kind = ContentKind::Photo;
+        let Some(all) = self.catalog.everything(kind) else {
+            return Vec::new();
+        };
+        let favorites = self.texts().favorites.to_string();
+        let fixed = [
+            (all.title.clone(), Which::All(kind)),
+            (favorites, Which::Favorites(kind)),
+        ];
+        let others = self.catalog.all(Some(kind));
+        let others = others.filter(|collection| self.is_on_tab(collection));
+        let others = others.filter_map(|collection| {
+            // As it is kept, whatever it is called by then.
+            let origins = self.names.origins(collection.query.group_filter()?);
+            let group = origins.into_iter().next()?;
+            Some((collection.title.clone(), Which::One(group)))
+        });
+        fixed.into_iter().chain(others).collect()
+    }
+
+    /// The photos to show while nobody uses Hub. Those of collections that the user took off
+    /// the tab are not among them, whatever was chosen before. Neither are videos, which make sound.
+    pub fn idle_photos(&self) -> Vec<&LibraryItem> {
+        let of = &self.preferences().idle.photos;
+        let query = match of {
+            Which::One(group) => Some(Query::group(self.names.shown(group))),
+            _ => of.photos(),
+        };
+        let mut photos = query.map_or_else(Vec::new, |query| query.run(&self.library));
+        photos.retain(|item| {
+            let is_shown = |group| self.shown_layout.places_of(&Which::One(group)).tab;
+            item.kind() == ContentKind::Photo
+                && !item.is_clip()
+                && Group::of(item).into_iter().all(is_shown)
+        });
+        photos
     }
 
     /// Whether the card of `collection` is on the tab of its type.

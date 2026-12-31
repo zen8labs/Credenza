@@ -20,6 +20,7 @@ use hub_core::{
 };
 use hub_display::images::own::OwnImages;
 use hub_display::theme::look::default_theme;
+use hub_display::window::front;
 use hub_input::Assigned;
 use hub_installer::{Change, Codec, End, Installer, Outcome};
 use hub_netmgr::News;
@@ -544,6 +545,10 @@ impl Frontend {
                 self.storage.players.borrow_mut().photo_mode = mode;
                 String::new()
             }
+            SettingsRequest::Idle(idle) => {
+                settings().set_idle(&idle);
+                String::new()
+            }
             SettingsRequest::Listening(scopes, settings) => {
                 let item = scopes.first().and_then(|scope| self.item_of(scope));
                 self.storage.store.set_music(&scopes, item, &settings);
@@ -759,6 +764,25 @@ impl Frontend {
     pub fn follow_window(&self) {
         if self.is_fullscreen() != self.fullscreen.get() {
             self.refresh();
+        }
+    }
+
+    /// Shows photos once nobody has used Hub for as long as the user wants. To be called often while no
+    /// player has the screen.
+    pub fn follow_idle(&self) {
+        let Some(after) = self.session.idle_after() else {
+            return;
+        };
+        let has_focus = match &self.screen {
+            Some(screen) => screen.has_focus(),
+            None => front::has_focus(&self.appearance.window()),
+        };
+        if !has_focus {
+            // They do something else on this computer.
+            self.input.note_use();
+        } else if self.input.unused_for() >= after {
+            self.input.note_use();
+            self.session.show_idle();
         }
     }
 
@@ -1464,6 +1488,7 @@ impl Frontend {
             players: self.storage.players.borrow().clone(),
             cores: self.cores.borrow().clone(),
             emulators: self.storage.emulators.borrow().clone(),
+            idle: self.storage.settings.borrow().idle(),
             photos_not_shown: self.session.photos_not_shown(),
             codec: self
                 .codec

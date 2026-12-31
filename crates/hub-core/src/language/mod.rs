@@ -270,9 +270,13 @@ pub struct SettingsTexts {
     pub shown: &'static str,
     pub hidden: &'static str,
 
-    /// Leaves an item out everywhere.
+    /// After how long without anybody there photos show, and which.
+    pub screensaver: &'static str,
+    pub minutes: fn(u32) -> String,
+    pub screensaver_photos: &'static str,
     /// How many photos this machine cannot show.
     pub photos_not_shown: &'static str,
+    /// Leaves an item out everywhere.
     pub hide: &'static str,
     pub hidden_items: &'static str,
     pub hidden_collections: &'static str,

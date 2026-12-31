@@ -3,7 +3,7 @@
 
 use std::cell::{Cell, RefCell, RefMut};
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow};
 use hub_core::{ContentKind, GamepadStyle};
@@ -16,14 +16,27 @@ use slint_interpreter::{ComponentInstance, Value};
 /// The variable that tells SDL where the buttons of gamepads are.
 const MAPPINGS_VARIABLE: &str = "SDL_GAMECONTROLLERCONFIG";
 
+/// The devices, and when somebody used one last.
+///
 /// All on the event-loop thread, so `Rc` and `RefCell` are enough.
 #[derive(Clone)]
-pub struct SharedInput(Rc<RefCell<Input>>);
+pub struct SharedInput(Rc<RefCell<Input>>, Rc<Cell<Instant>>);
 
 impl SharedInput {
     /// Only the keyboard, for now.
     pub fn new() -> Self {
-        Self(Rc::new(RefCell::new(Input::scripted(None))))
+        let input = RefCell::new(Input::scripted(None));
+        Self(Rc::new(input), Rc::new(Cell::new(Instant::now())))
+    }
+
+    /// Takes in that somebody is there.
+    pub fn note_use(&self) {
+        self.1.set(Instant::now());
+    }
+
+    /// For how long nobody pressed anything in Hub. While a player had the devices does not count.
+    pub fn unused_for(&self) -> Duration {
+        self.1.get().elapsed()
     }
 
     /// Reads the devices of the user from now on, or the one that `HUB_DESKTOP_INPUT` names,
@@ -55,6 +68,7 @@ impl SharedInput {
     /// Reads the devices of the user, script or not.
     pub fn read_devices(&self, forced: Option<Combo>, mappings: Vec<(String, String)>) {
         self.let_go();
+        self.note_use();
         let input = Input::open(forced, assigned(mappings));
         self.0.replace(input);
     }
@@ -110,7 +124,13 @@ impl SharedInput {
 
     /// Takes what gamepads did, and returns whether that was anything.
     pub fn update(&self) -> bool {
-        self.borrow_mut().update(Instant::now())
+        let mut input = self.borrow_mut();
+        let any = input.update(Instant::now());
+        // Being asked for a button is something too. What is only held is not: a gamepad may be stuck.
+        if any || input.is_hearing() || input.assigning().is_some() {
+            self.note_use();
+        }
+        any
     }
 
     /// The next picture or video of the screen that was asked for, whoever has the devices.

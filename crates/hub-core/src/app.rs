@@ -1118,6 +1118,7 @@ impl AppState {
         let titles = games.map(|game| (game.source.clone(), game.title.clone()));
         self.settings.set_pc_titles(titles.collect());
         self.catalogue();
+        self.settings.set_of_photos(self.collections_of_photos());
         self.refresh();
     }
 

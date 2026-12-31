@@ -135,4 +135,5 @@ These can only be changed in Credenza: settings of single games and collections,
 | `comics.background` | `black`, `gray`, `white` |
 | `comics.mode` | `fullscreen`, `decorated` |
 | `photos.mode` | `fullscreen`, `decorated` |
+| `photos.screensaver` | `off`, or after how many minutes: `2`, `5`, `10`, `15`, `30`, `60` |
 | `comics.two-pages`, `.cover-alone`, `.split-wide`, `.crop` | `on`, `off` |
