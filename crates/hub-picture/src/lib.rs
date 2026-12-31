@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 mod glide;
+mod names;
 
 use std::path::Path;
 
@@ -17,6 +18,7 @@ use fast_image_resize::{PixelType, ResizeOptions};
 pub use glide::Glide;
 use image::RgbImage;
 use image::codecs::jpeg::JpegEncoder;
+pub use names::compare_names;
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 
 /// Pictures with more pixels than this are not made larger than what they show is. The graphics

@@ -5,13 +5,12 @@ use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
-use hub_picture::Region;
+use hub_picture::{Region, compare_names};
 use image::{ImageReader, Limits, Rgb, RgbImage};
 use serde::Deserialize;
 use zip::ZipArchive;
 
 use crate::crop::{half_of, whole};
-use crate::names;
 use crate::spreads::Half;
 
 /// The most to decompress of a page: a crafted archive must not exhaust memory.
@@ -155,7 +154,7 @@ impl Archive {
             }
         }
         ensure!(!pages.is_empty(), "there are no pages in it");
-        pages.sort_by(|(a, _), (b, _)| names::compare(a, b));
+        pages.sort_by(|(a, _), (b, _)| compare_names(a, b));
         let info = info.and_then(|index| {
             let info = self.info(index);
             info.inspect_err(|error| tracing::warn!("cannot read ComicInfo.xml: {error:#}"))
