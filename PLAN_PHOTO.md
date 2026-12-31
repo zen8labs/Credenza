@@ -146,15 +146,15 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 
 - [x] **1.1 Tách `hub-picture`** từ `comic-reader`: `scale`, cắt dải, `Glide`.
   *Đạt khi* mọi test của `comic-reader` vẫn qua và ảnh chụp màn hình trước, sau giống nhau.
-- [ ] **1.2 Mở và giải mã.** JPEG, PNG, WebP; xoay theo EXIF; đổi màu theo hồ sơ ICC; làm sẵn ảnh kế và ảnh trước trên luồng riêng; giới hạn bộ nhớ.
+- [x] **1.2 Mở và giải mã.** JPEG, PNG, WebP; xoay theo EXIF; đổi màu theo hồ sơ ICC; làm sẵn ảnh kế và ảnh trước trên luồng riêng; giới hạn bộ nhớ.
   *Đạt khi* tám hướng xoay đều đúng; ảnh Display P3 ra đúng màu; ảnh đã làm sẵn hiện ngay ở khung hình kế tiếp; ảnh 12 MP chưa làm sẵn hiện dưới 300 ms; ảnh 48 MP không làm chương trình vượt 700 MB RAM.
-- [ ] **1.3 Xem.** Chuyển ảnh, phóng và di chuyển mượt, chuột và bàn phím, tệp hỏng thì báo rồi đi tiếp được.
+- [x] **1.3 Xem.** Chuyển ảnh, phóng và di chuyển mượt, chuột và bàn phím, tệp hỏng thì báo rồi đi tiếp được.
   *Đạt khi* bảng nút ở 4.5 chạy đúng, trừ A và X.
-- [ ] **1.4 Menu và thông tin.** Ngày, máy, ống kính, tốc độ, khẩu độ, ISO, kích thước; xoay tạm khi xem.
+- [x] **1.4 Menu và thông tin.** Ngày, máy, ống kính, tốc độ, khẩu độ, ISO, kích thước; xoay tạm khi xem.
   *Đạt khi* không có chữ thừa, và dòng nào không có dữ liệu thì không hiện.
-- [ ] **1.5 `photo-viewer thumbnails`.** Theo 4.3: yêu cầu mới thay yêu cầu cũ, ghi tệp nguyên tử.
+- [x] **1.5 `photo-viewer thumbnails`.** Theo 4.3: yêu cầu mới thay yêu cầu cũ, ghi tệp nguyên tử.
   *Đạt khi* 24 ảnh 12 MP xong dưới 2 giây trên máy này.
-- [ ] **1.6 Thử không cần người.** `PHOTO_VIEWER_NAV`, `_SNAPSHOT`, `_SIZE` như các chương trình kia.
+- [x] **1.6 Thử không cần người.** `PHOTO_VIEWER_NAV`, `_SNAPSHOT`, `_SIZE` như các chương trình kia.
 
 **Xong khi** xem hết bộ ảnh mẫu bằng tay cầm giả (`pad-test`) trong máy ảo mà không lỗi.
 

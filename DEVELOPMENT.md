@@ -115,7 +115,7 @@ magick -size "$(cat /tmp/hub.rgba.dims)" -depth 8 RGBA:/tmp/hub.rgba hub.png
 
   | Variable | |
   |---|---|
-  | `COMIC_READER_NAV`, `MUSIC_PLAYER_NAV`, `FILE_EXPLORER_NAV` | What to press, such as `right,menu,down,confirm`; also `back`, `key:Left`, `click:X:Y`, `wheel:-1` and `wait:500` |
+  | `COMIC_READER_NAV`, `PHOTO_VIEWER_NAV`, `MUSIC_PLAYER_NAV`, `FILE_EXPLORER_NAV` | What to press, such as `right,menu,down,confirm`; also `back`, `key:Left`, `click:X:Y`, `wheel:-1` and `wait:500` |
   | `…_SNAPSHOT` | A file to write the screen to at the end: raw RGBA, with the size in a file beside it. Needs `SLINT_BACKEND=winit-software`, which has no visuals |
   | `…_SIZE` | The size of the window with `--windowed`, such as `1920x1080` |
   | `MUSIC_PLAYER_MINUTE` | How many milliseconds a minute takes for the sleep timer and for visuals that change |
@@ -208,7 +208,7 @@ There is no graphics card in it, so the processor draws. That tells nothing abou
 | `hub-browser` | All about the browser that comes with Hub: finding, installing, updating, opening, removing |
 | `hub-display` | Windows, themes, images, and the `.slint` files in `ui/` |
 | `hub-desktop` | The binary and host: opens the parts, passes events, decides who has the devices |
-| `music-player`, `comic-reader`, `file-explorer` | Programs of their own, which know nothing of `hub-core` |
+| `music-player`, `comic-reader`, `photo-viewer`, `file-explorer` | Programs of their own, which know nothing of `hub-core` |
 
 **A crate needs a reason** (ADR-0044): it keeps a heavy or platform library in one place, it is a program or shared by
 several, or the compiler has to enforce the direction of a dependency. Otherwise it is a module.
@@ -839,6 +839,14 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   [`wiki/Comics.md`](./wiki/Comics.md).
 - **0053 — Pages glide with every frame.** Pictures are cut into bands with an alpha channel, as a whole page took longer than a frame
   to get to the graphics card.
+- **0114 — Photos are shown by a program of our own, the `photo-viewer`.** It works without Hub, with files and folders. Hub opens no photo, as with
+  comics (ADR-0018): the same program makes the small pictures that Hub shows, `photo-viewer thumbnails`, for as long as it is asked to (`hub-pipe`).
+  - *Not mpv or the `comic-reader`:* mpv decodes a photo when it is asked for, so none is there at once, and gets no colors of phones right by itself; pages have
+    another order, other zooms and a place to remember.
+  - *What is ready:* the photo that shows, the two after it and the one before, each as large as the screen. Zoomed in, there is one more picture of the part in
+    view. So memory depends on the screen: with photos of 48 megapixels it had 460 MB at most.
+  - *Colors:* those of the ICC profile in the file become those of sRGB (`moxcms`). Phones write Display P3, which looks pale without that.
+  - *Left alone:* files are only read, a photo that is turned is not when the viewer is opened again, and where a photo was taken is not read.
 - **0074 — The `file-explorer` is a tool, not a fifth type.** Nothing is overwritten, what is replaced goes to the trash, and a copy has a
   hidden name until it is complete. The Flatpak may therefore write wherever the user may. See
   [`wiki/Files.md`](./wiki/Files.md).

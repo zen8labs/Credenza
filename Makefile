@@ -17,7 +17,7 @@ for_desktops := -p hub-compositor --no-default-features
 help: ## List these commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "make %-10s %s\n", $$1, $$2 }' $(firstword $(MAKEFILE_LIST))
 
-build: ## Build Credenza and its four programs
+build: ## Build Credenza and its five programs
 	cargo build --workspace --exclude hub-compositor
 	cargo build $(for_desktops)
 

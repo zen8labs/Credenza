@@ -1,0 +1,346 @@
+// The window of the viewer: a photo, and over it the menu. What is where is up to viewer.rs; this
+// only draws it and reports what the user does.
+
+// Where something is, in pixels of the screen. Without a width it is not on the screen.
+export struct Place {
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+}
+
+// A part of a picture: from where on, and how high, as shares of its height.
+export struct Band {
+    from: float,
+    height: float,
+    image: image,
+}
+
+export struct MenuRow {
+    label: string,
+    // What is set; empty for the row with the photo.
+    value: string,
+}
+
+// Something the photo says about itself.
+export struct Fact {
+    label: string,
+    value: string,
+}
+
+// Everything is laid out for a screen of 1280x720 and as much larger as the screen is.
+global Unit {
+    in-out property <length> u: 1px;
+}
+
+component Label inherits Text {
+    color: #f2f2f2;
+    font-size: 18 * Unit.u;
+    vertical-alignment: center;
+}
+
+// A part of the menu that can be clicked.
+component Click inherits TouchArea {
+    callback back();
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+            root.back();
+        }
+    }
+}
+
+component Shown inherits Rectangle {
+    in property <Place> at;
+    in property <[Band]> bands;
+
+    visible: root.at.width > 0;
+    x: root.at.x * 1phx;
+    y: root.at.y * 1phx;
+    width: root.at.width * 1phx;
+    height: root.at.height * 1phx;
+
+    for band in root.bands: Image {
+        y: band.from * parent.height;
+        width: 100%;
+        height: band.height * parent.height;
+        source: band.image;
+        image-fit: fill;
+    }
+}
+
+component MenuLine inherits Rectangle {
+    in property <MenuRow> line;
+    in property <bool> focused;
+    // On the row with the photo.
+    in property <bool> is-photo;
+    in property <string> place;
+    in property <float> share;
+
+    callback pick();
+    callback step(bool);
+    callback go(float);
+    callback back();
+
+    height: (root.is-photo ? 84 : 52) * Unit.u;
+    border-radius: 8 * Unit.u;
+    background: root.focused ? #ffffff26 : transparent;
+
+    Click {
+        clicked => { root.pick(); }
+        back => { root.back(); }
+    }
+
+    Label {
+        x: 18 * Unit.u;
+        y: 0;
+        height: 52 * Unit.u;
+        text: root.line.label;
+    }
+
+    if root.is-photo: Label {
+        x: parent.width - self.width - 18 * Unit.u;
+        y: 0;
+        height: 52 * Unit.u;
+        text: root.place;
+        font-weight: 700;
+    }
+
+    if root.is-photo: Rectangle {
+        x: 18 * Unit.u;
+        y: 58 * Unit.u;
+        width: parent.width - 36 * Unit.u;
+        height: 6 * Unit.u;
+        border-radius: self.height / 2;
+        background: #ffffff40;
+
+        Rectangle {
+            x: 0;
+            width: max(parent.height, parent.width * root.share);
+            border-radius: self.height / 2;
+            background: #f2f2f2;
+        }
+        Click {
+            y: -10 * Unit.u;
+            height: 26 * Unit.u;
+            clicked => { root.go(self.mouse-x / self.width); }
+            moved => { root.go(self.mouse-x / self.width); }
+            back => { root.back(); }
+        }
+    }
+
+    if !root.is-photo: HorizontalLayout {
+        x: parent.width - self.width - 6 * Unit.u;
+        width: self.preferred-width;
+        spacing: 4 * Unit.u;
+
+        for arrow[index] in ["‹", root.line.value, "›"]: Rectangle {
+            width: index == 1 ? value.preferred-width : 32 * Unit.u;
+            value := Label {
+                text: arrow;
+                color: index == 1 ? #f2f2f2 : (root.focused ? #f2f2f2 : #ffffff66);
+                font-weight: 700;
+                horizontal-alignment: center;
+            }
+            if index != 1: Click {
+                clicked => { root.step(index == 2); }
+                back => { root.back(); }
+            }
+        }
+    }
+}
+
+export component ViewerWindow inherits Window {
+    // The photo, and over it the part in view in detail. Apart from their places, so that moving
+    // leaves the pictures alone.
+    in property <[Band]> photo;
+    in property <Place> photo-place;
+    in property <[Band]> detail;
+    in property <Place> detail-place;
+    // Said instead of a photo.
+    in property <string> problem;
+
+    in property <string> name;
+    in property <bool> menu-open;
+    in property <[MenuRow]> menu-rows;
+    in property <[Fact]> facts;
+    in property <int> focused;
+    in property <string> place;
+    in property <float> share;
+
+    // Whether a gamepad is in use, and the mouse is not.
+    in property <bool> gamepad;
+
+    // Whether something moves. `frame` is called again and again then, if it `ticks`.
+    in property <bool> moving;
+    in property <bool> ticks;
+    callback frame();
+    private property <duration> now: root.moving && root.ticks ? animation-tick() : 0ms;
+    changed now => { root.frame(); }
+
+    callback key(string, bool);
+    callback key-released(string);
+    // The window is not in use any more, so no key is.
+    callback let-go();
+    // A click on the photo, at this share of the width.
+    callback click(float);
+    // The mouse went so many pixels while its button was down.
+    callback drag(float, float);
+    callback wheel(length, length);
+    callback back();
+    callback pick(int);
+    callback step(int, bool);
+    callback go(float);
+    callback resized();
+    // Photos were made. Not from here, but from the threads that make them.
+    callback arrived();
+
+    title: root.name;
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    background: black;
+    forward-focus: keys;
+
+    changed width => { root.resized(); }
+    changed height => { root.resized(); }
+
+    private property <length> unit: min(root.width / 1280, root.height / 720);
+    changed unit => { Unit.u = root.unit; }
+    init => { Unit.u = root.unit; }
+
+    private property <bool> pointer-moved;
+    hide := Timer {
+        interval: 2s;
+        running: root.pointer-moved;
+        triggered => { root.pointer-moved = false; }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            root.key(event.text, event.repeat);
+            accept
+        }
+        key-released(event) => {
+            root.key-released(event.text);
+            accept
+        }
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.let-go();
+            }
+        }
+    }
+
+    Shown {
+        at: root.photo-place;
+        bands: root.photo;
+    }
+    Shown {
+        at: root.detail-place;
+        bands: root.detail;
+    }
+
+    if root.problem != "": Label {
+        width: 80%;
+        text: root.problem;
+        color: #b0b0b0;
+        font-size: 24 * Unit.u;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+
+    mouse := TouchArea {
+        // Where it was last while its button is down, and whether it went anywhere.
+        property <length> last-x;
+        property <length> last-y;
+        property <bool> dragged;
+
+        mouse-cursor: root.gamepad || !(root.pointer-moved || root.menu-open) ? MouseCursor.none : MouseCursor.default;
+        clicked => {
+            if (!self.dragged) {
+                root.click(self.mouse-x / self.width);
+            }
+        }
+        moved => {
+            // Hands are not steady.
+            if (self.dragged || abs(self.mouse-x - self.pressed-x) > 6px || abs(self.mouse-y - self.pressed-y) > 6px) {
+                self.dragged = true;
+                root.drag((self.mouse-x - self.last-x) / 1phx, (self.mouse-y - self.last-y) / 1phx);
+                self.last-x = self.mouse-x;
+                self.last-y = self.mouse-y;
+            }
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.move) {
+                root.pointer-moved = true;
+                hide.restart();
+            }
+            if (event.kind == PointerEventKind.down) {
+                self.last-x = self.mouse-x;
+                self.last-y = self.mouse-y;
+                self.dragged = false;
+                if (event.button == PointerEventButton.right) {
+                    root.back();
+                }
+            }
+        }
+        scroll-event(event) => {
+            root.wheel(event.delta-x, event.delta-y);
+            accept
+        }
+    }
+
+    if root.menu-open: Rectangle {
+        x: parent.width - self.width;
+        width: 440 * Unit.u;
+        background: #161616f0;
+
+        Click { back => { root.back(); } }
+
+        VerticalLayout {
+            padding: 24 * Unit.u;
+            spacing: 6 * Unit.u;
+            alignment: start;
+
+            Label {
+                text: root.name;
+                font-size: 22 * Unit.u;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            Rectangle { height: 8 * Unit.u; }
+            for row[index] in root.menu-rows: MenuLine {
+                line: row;
+                focused: index == root.focused;
+                is-photo: row.value == "";
+                place: root.place;
+                share: root.share;
+                pick => { root.pick(index); }
+                step(ahead) => { root.step(index, ahead); }
+                go(share) => { root.go(share); }
+                back => { root.back(); }
+            }
+            Rectangle { height: 10 * Unit.u; }
+            for fact in root.facts: HorizontalLayout {
+                padding-left: 18 * Unit.u;
+                padding-right: 18 * Unit.u;
+                padding-bottom: 6 * Unit.u;
+                spacing: 16 * Unit.u;
+
+                Label {
+                    width: 96 * Unit.u;
+                    text: fact.label;
+                    color: #a0a0a0;
+                    font-size: 16 * Unit.u;
+                    vertical-alignment: top;
+                }
+                Label {
+                    horizontal-stretch: 1;
+                    text: fact.value;
+                    font-size: 16 * Unit.u;
+                    wrap: word-wrap;
+                    vertical-alignment: top;
+                }
+            }
+        }
+    }
+}
