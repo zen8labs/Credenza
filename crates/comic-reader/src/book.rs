@@ -5,11 +5,12 @@ use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
+use hub_picture::Region;
 use image::{ImageReader, Limits, Rgb, RgbImage};
 use serde::Deserialize;
 use zip::ZipArchive;
 
-use crate::crop::Region;
+use crate::crop::{half_of, whole};
 use crate::names;
 use crate::spreads::Half;
 
@@ -110,7 +111,7 @@ pub fn cover(path: &Path) -> Result<(RgbImage, Region)> {
         (true, false) => Some(Half::Right),
         (true, true) => Some(Half::Left),
     };
-    Ok((page, Region::whole(size).half(front)))
+    Ok((page, half_of(whole(size), front)))
 }
 
 /// What the comic at `path` calls itself, or else its file.

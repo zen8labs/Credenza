@@ -4,18 +4,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::{Context, Result};
-use fast_image_resize::Resizer;
-use image::RgbImage;
-use image::codecs::jpeg::JpegEncoder;
+use hub_picture::{save_jpeg, shrink};
 use serde::Deserialize;
 
 use crate::book;
-use crate::crop::Region;
-use crate::pages::scale;
 
 /// The longest side of an image: enough for a cover over half the height of a 4K screen.
 const MAX_SIDE: u32 = 1280;
-const QUALITY: u8 = 88;
 /// The most to make at once. This is done in the background of something else.
 const MAX_WORKERS: usize = 4;
 
@@ -62,32 +57,14 @@ pub fn make(list: &Path) -> Result<()> {
 }
 
 fn make_one(wanted: &Wanted) -> Result<()> {
-    let image = shrink(book::cover(&wanted.comic)?, MAX_SIDE)?;
-    let mut jpeg = Vec::new();
-    JpegEncoder::new_with_quality(&mut jpeg, QUALITY).encode_image(&image)?;
-    // Under another name first: whoever waits for it must not see half of it.
-    let beside = wanted
-        .cover
-        .with_extension(format!("{}.new", std::process::id()));
-    std::fs::write(&beside, jpeg)?;
-    std::fs::rename(&beside, &wanted.cover)?;
-    Ok(())
-}
-
-/// This `region` of an image, with no side longer than `most`.
-pub fn shrink((image, region): (RgbImage, Region), most: u32) -> Result<RgbImage> {
-    let (width, height) = (region.width, region.height);
-    let by = (f64::from(most) / f64::from(width.max(height))).min(1.0);
-    let side = |side: u32| ((f64::from(side) * by).round() as u32).max(1);
-    let size = (side(width), side(height));
-    let pixels = scale(&image, region, size, &mut Resizer::new())?;
-    let image = RgbImage::from_raw(size.0, size.1, pixels);
-    image.context("the picture has another size")
+    let (page, region) = book::cover(&wanted.comic)?;
+    save_jpeg(&shrink(&page, region, MAX_SIDE)?, &wanted.cover)
 }
 
 #[cfg(test)]
 mod tests {
     use image::ImageFormat::{Jpeg, Png};
+    use image::RgbImage;
 
     use super::*;
     use crate::testing::{TempDir, picture};

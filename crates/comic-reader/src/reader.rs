@@ -4,9 +4,10 @@
 
 use std::collections::HashMap;
 
+use hub_picture::{Glide, Region};
+
 use crate::book::Size;
-use crate::crop::Region;
-use crate::glide::Glide;
+use crate::crop::{half_of, whole};
 use crate::menu::{self, Row};
 use crate::press::Press;
 use crate::settings::{Choices, Direction, Fit, Settings};
@@ -503,8 +504,8 @@ impl Reader {
     /// The part of its page a `leaf` shows.
     pub fn region(&self, leaf: Leaf) -> Region {
         let crop = self.crops.get(&leaf.page).filter(|_| self.settings.crop);
-        let whole = || Region::whole(self.sizes[leaf.page]);
-        crop.copied().unwrap_or_else(whole).half(leaf.half)
+        let whole = || whole(self.sizes[leaf.page]);
+        half_of(crop.copied().unwrap_or_else(whole), leaf.half)
     }
 
     /// Whether the borders of `page` are to be cut off but not known yet.

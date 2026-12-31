@@ -12,7 +12,6 @@ mod app;
 mod book;
 mod covers;
 mod crop;
-mod glide;
 mod menu;
 mod names;
 mod options;

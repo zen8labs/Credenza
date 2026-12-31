@@ -6,10 +6,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use anyhow::Result;
 use hub_colors::{Color, Colors};
+use hub_picture::shrink;
 use slint::{Image, Rgb8Pixel, SharedPixelBuffer};
 
 use crate::book;
-use crate::covers::shrink;
 use crate::names::comics_around;
 
 /// How many there is room for.
@@ -114,7 +114,8 @@ impl Shelf {
 }
 
 fn front(comic: &Path, side: u32) -> Result<Front> {
-    let image = shrink(book::cover(comic)?, side)?;
+    let (image, region) = book::cover(comic)?;
+    let image = shrink(&image, region, side)?;
     let with_alpha = |pixel: &image::Rgb<u8>| {
         let [red, green, blue] = pixel.0;
         [red, green, blue, u8::MAX]

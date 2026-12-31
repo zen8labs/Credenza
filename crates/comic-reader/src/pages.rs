@@ -9,14 +9,12 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use anyhow::{Context, Result};
-use fast_image_resize::images::{Image, ImageRef};
-use fast_image_resize::{PixelType, ResizeOptions, Resizer};
+use hub_picture::{Pixels, Region, Resizer, bands, scale, size_to_make};
 use image::RgbImage;
-use slint::{Rgba8Pixel, SharedPixelBuffer};
 
 use crate::Band;
 use crate::book::{Archive, Book};
-use crate::crop::{self, Region};
+use crate::crop;
 use crate::reader::{Placed, Reader};
 use crate::spreads::Leaf;
 
@@ -26,18 +24,6 @@ const MAX_WORKERS: usize = 4;
 const MAX_IDLE_BYTES: usize = 192 * 1024 * 1024;
 /// How much to keep of decoded pages, for when one is wanted again in another size.
 const MAX_DECODED_BYTES: usize = 160 * 1024 * 1024;
-/// Pictures with more pixels than this are not made larger than their page is. The graphics
-/// card does the rest, and at that size it shows little.
-const MAX_ENLARGED: u64 = 12_000_000;
-/// The longest side graphics cards take.
-const MAX_SIDE: u32 = 16_384;
-
-/// How many pixels a band of a picture has. The graphics card gets a band when it comes into
-/// view, which for a whole page can take longer than a frame.
-const BAND: u32 = 1 << 20;
-/// How many rows a band has in common with the next, so that no line shows between them.
-const OVERLAP: u32 = 2;
-
 /// Something to make.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Job {
@@ -59,9 +45,6 @@ enum Made {
     Crop(Region),
     Picture(Vec<Pixels>),
 }
-
-/// A band of a picture, and the row it begins at.
-type Pixels = (u32, SharedPixelBuffer<Rgba8Pixel>);
 
 /// The pages of one comic. The threads end when this is dropped.
 pub struct Pages {
@@ -153,7 +136,7 @@ impl Pages {
                 Job::Crop(leaf.page)
             } else {
                 let region = reader.region(leaf);
-                let size = pixels(&placed, region);
+                let size = size_to_make((placed.width, placed.height), region);
                 if let Some(picture) = self.pictures.get_mut(&leaf) {
                     picture.used = self.clock;
                     if (picture.region, picture.size) == (region, size) {
@@ -231,7 +214,8 @@ impl Pages {
         let region = reader.region(placed.leaf);
         let picture = self.pictures.get(&placed.leaf);
         picture.is_some_and(|picture| {
-            (picture.region, picture.size) == (region, pixels(placed, region))
+            (picture.region, picture.size)
+                == (region, size_to_make((placed.width, placed.height), region))
         })
     }
 
@@ -257,21 +241,6 @@ impl Drop for Pages {
         lock(&self.shared.queue).closed = true;
         self.shared.ready.notify_all();
     }
-}
-
-/// The size to make the picture in that is `placed` and shows this `region`.
-fn pixels(placed: &Placed, region: Region) -> (u32, u32) {
-    let (width, height) = (placed.width as u32, placed.height as u32);
-    let source = u64::from(region.width) * u64::from(region.height);
-    let wanted = u64::from(width) * u64::from(height);
-    let (width, height) = if wanted > source && wanted > MAX_ENLARGED {
-        (region.width, region.height)
-    } else {
-        (width, height)
-    };
-    let shrink = (MAX_SIDE as f32 / width.max(height) as f32).min(1.0);
-    let side = |side: u32| ((side as f32 * shrink) as u32).max(1);
-    (side(width), side(height))
 }
 
 /// Makes one thing after the other until the comic is closed.
@@ -347,45 +316,6 @@ fn decoded(shared: &Shared, page: usize, archive: &mut Option<Archive>) -> Resul
     Ok(image)
 }
 
-/// The `region` of a page in this `size`.
-pub fn scale(
-    page: &RgbImage,
-    region: Region,
-    (width, height): (u32, u32),
-    resizer: &mut Resizer,
-) -> Result<Vec<u8>> {
-    let source = ImageRef::new(page.width(), page.height(), page.as_raw(), PixelType::U8x3)?;
-    // The size the page has may not be the one it said it has.
-    let x = region.x.min(page.width() - 1);
-    let y = region.y.min(page.height() - 1);
-    let options = ResizeOptions::new().crop(
-        x.into(),
-        y.into(),
-        region.width.min(page.width() - x).into(),
-        region.height.min(page.height() - y).into(),
-    );
-    let mut target = Image::new(width, height, PixelType::U8x3);
-    resizer.resize(&source, &mut target, &options)?;
-    Ok(target.into_vec())
-}
-
-/// Red, green and blue as a picture, band by band. It has an alpha channel, though nothing shows
-/// through, as graphics cards take that sooner.
-fn bands(colors: &[u8], (width, height): (u32, u32)) -> Vec<Pixels> {
-    let rows = (BAND / width).max(OVERLAP);
-    let colors: &[[u8; 3]] = colors.as_chunks().0;
-    let band = |from: u32| {
-        let to = (from + rows + OVERLAP).min(height);
-        let mut pixels = SharedPixelBuffer::new(width, to - from);
-        let colors = colors[(from * width) as usize..].iter();
-        for (pixel, [r, g, b]) in pixels.make_mut_slice().iter_mut().zip(colors) {
-            *pixel = Rgba8Pixel::new(*r, *g, *b, 255);
-        }
-        (from, pixels)
-    };
-    (0..height).step_by(rows as usize).map(band).collect()
-}
-
 /// The band for the window, of a picture of this `size`.
 fn shown((from, pixels): Pixels, (_, height): (u32, u32)) -> Band {
     Band {
@@ -405,6 +335,7 @@ mod tests {
     use std::time::Duration;
 
     use image::ImageFormat::Png;
+    use slint::Rgba8Pixel;
 
     use super::*;
     use crate::press::Press;
@@ -468,60 +399,5 @@ mod tests {
         assert_eq!(size(&pages, &reader), Some(150));
         wait(&mut pages, &mut reader, &arrivals);
         assert_eq!(size(&pages, &reader), Some(300));
-    }
-
-    #[test]
-    fn huge_pictures_are_left_to_the_graphics_card() {
-        let placed = |width, height| Placed {
-            leaf: Leaf {
-                page: 0,
-                half: None,
-            },
-            x: 0.0,
-            y: 0.0,
-            width,
-            height,
-        };
-        let region = |width, height| Region {
-            x: 0,
-            y: 0,
-            width,
-            height,
-        };
-        let small = region(400, 600);
-        assert_eq!(pixels(&placed(800.0, 1200.0), small), (800, 1200));
-        assert_eq!(pixels(&placed(4000.0, 6000.0), small), (400, 600));
-        let long = region(800, 40_000);
-        assert_eq!(pixels(&placed(1000.0, 50_000.0), long), (327, 16_384));
-    }
-
-    #[test]
-    fn a_picture_shows_its_part_of_the_page() {
-        let mut page = RgbImage::new(100, 50);
-        for (x, _, pixel) in page.enumerate_pixels_mut() {
-            pixel.0 = if x < 50 { [255, 0, 0] } else { [0, 0, 255] };
-        }
-        let right = Region {
-            x: 50,
-            y: 0,
-            width: 50,
-            height: 50,
-        };
-        let part = scale(&page, right, (20, 20), &mut Resizer::new()).unwrap();
-        // At the edge, scaling takes in a little of what is beside it.
-        assert!(part.as_chunks::<3>().0.iter().all(|[_, _, b]| *b >= 240));
-    }
-
-    #[test]
-    fn large_pictures_are_cut_into_bands() {
-        let (width, height) = (2048, 1100);
-        let row = |row: u32| [row as u8, (row >> 8) as u8, 0].repeat(width as usize);
-        let colors: Vec<u8> = (0..height).flat_map(row).collect();
-        let bands = bands(&colors, (width, height));
-        let rows = bands.iter().map(|(from, band)| (*from, band.height()));
-        // Each has the first rows of the next as well.
-        assert_eq!(rows.collect::<Vec<_>>(), [(0, 514), (512, 514), (1024, 76)]);
-        let first = bands[1].1.as_slice()[0];
-        assert_eq!((first.r, first.g, first.a), (0, 2, 255));
     }
 }

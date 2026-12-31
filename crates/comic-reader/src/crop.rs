@@ -1,5 +1,6 @@
 //! Finding the empty borders of a page.
 
+use hub_picture::Region;
 use image::RgbImage;
 
 use crate::book::Size;
@@ -17,53 +18,32 @@ const DUST: f32 = 0.01;
 /// Of how many pixels in a row one is looked at.
 const EVERY: usize = 3;
 
-/// A part of a page, in its pixels.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Region {
-    pub x: u32,
-    pub y: u32,
-    pub width: u32,
-    pub height: u32,
+/// All of a page of this `size`.
+pub fn whole(size: Size) -> Region {
+    Region::whole(size.width, size.height)
 }
 
-impl Region {
-    /// All of a page of this `size`.
-    pub fn whole(size: Size) -> Self {
-        Self {
-            x: 0,
-            y: 0,
-            width: size.width,
-            height: size.height,
-        }
-    }
-
-    /// One `half` of it, if that is asked for.
-    pub fn half(self, half: Option<Half>) -> Self {
-        let left = (self.width / 2).max(1);
-        match half {
-            None => self,
-            Some(Half::Left) => Self {
-                width: left,
-                ..self
-            },
-            Some(Half::Right) => Self {
-                x: self.x + left,
-                width: (self.width - left).max(1),
-                ..self
-            },
-        }
+/// One `half` of a `region`, if that is asked for.
+pub fn half_of(region: Region, half: Option<Half>) -> Region {
+    let left = (region.width / 2).max(1);
+    match half {
+        None => region,
+        Some(Half::Left) => Region {
+            width: left,
+            ..region
+        },
+        Some(Half::Right) => Region {
+            x: region.x + left,
+            width: (region.width - left).max(1),
+            ..region
+        },
     }
 }
 
 /// What is left of `page` without its empty borders.
 pub fn find(page: &RgbImage) -> Region {
     let (width, height) = page.dimensions();
-    let whole = Region {
-        x: 0,
-        y: 0,
-        width,
-        height,
-    };
+    let whole = Region::whole(width, height);
     let rows = |y| empty((0..width).step_by(EVERY).map(move |x| luma(page, x, y)));
     let (top, bottom) = trim(height, rows);
     // Only what is left counts now: a border above can be of another color.
@@ -174,9 +154,9 @@ mod tests {
             width: 101,
             height: 50,
         };
-        let [left, right] = [Half::Left, Half::Right].map(|half| region.half(Some(half)));
+        let [left, right] = [Half::Left, Half::Right].map(|half| half_of(region, Some(half)));
         assert_eq!((left.x, left.width), (10, 50));
         assert_eq!((right.x, right.width), (60, 51));
-        assert_eq!(region.half(None), region);
+        assert_eq!(half_of(region, None), region);
     }
 }

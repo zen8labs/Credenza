@@ -144,7 +144,7 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 
 **Mục tiêu:** `photo-viewer ~/Pictures/2024` là một trình xem ảnh tốt bằng tay cầm, chưa cần Hub. Sản phẩm hiện tại không đổi.
 
-- [ ] **1.1 Tách `hub-picture`** từ `comic-reader`: `scale`, cắt dải, `Glide`.
+- [x] **1.1 Tách `hub-picture`** từ `comic-reader`: `scale`, cắt dải, `Glide`.
   *Đạt khi* mọi test của `comic-reader` vẫn qua và ảnh chụp màn hình trước, sau giống nhau.
 - [ ] **1.2 Mở và giải mã.** JPEG, PNG, WebP; xoay theo EXIF; đổi màu theo hồ sơ ICC; làm sẵn ảnh kế và ảnh trước trên luồng riêng; giới hạn bộ nhớ.
   *Đạt khi* tám hướng xoay đều đúng; ảnh Display P3 ra đúng màu; ảnh đã làm sẵn hiện ngay ở khung hình kế tiếp; ảnh 12 MP chưa làm sẵn hiện dưới 300 ms; ảnh 48 MP không làm chương trình vượt 700 MB RAM.

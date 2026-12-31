@@ -860,9 +860,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "directories",
- "fast_image_resize",
  "hub-colors",
  "hub-input",
+ "hub-picture",
  "hub-pipe",
  "image",
  "quick-xml",
@@ -2287,6 +2287,16 @@ dependencies = [
  "hub-core",
  "tracing",
  "zbus",
+]
+
+[[package]]
+name = "hub-picture"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "fast_image_resize",
+ "image",
+ "slint",
 ]
 
 [[package]]

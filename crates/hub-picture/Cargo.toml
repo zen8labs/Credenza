@@ -1,0 +1,19 @@
+# hub-picture — pictures as large as they are shown, and how they move (ADR-0114).
+#
+# Shared by the comic-reader and the photo-viewer, and knows nothing of either: scaling a part of
+# a picture, cutting it for the graphics card, and gliding from one place to another.
+[package]
+name = "hub-picture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Only for the pixels that windows take.
+slint = "~1.19"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+# Scales a page of 19 megapixels in 25 ms, where `image` takes 380 ms and decoding it 80 ms.
+fast_image_resize = "6"
+
+anyhow = { workspace = true }

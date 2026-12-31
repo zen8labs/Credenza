@@ -200,6 +200,7 @@ There is no graphics card in it, so the processor draws. That tells nothing abou
 | `hub-pipe` | Messages between Hub and its own programs |
 | `hub-recorder` | Pictures and videos of the screen of Hub (from the `hub-compositor`, GStreamer) |
 | `hub-colors` | The colors of a cover, for what is around it or moves with it |
+| `hub-picture` | Pictures in the size they are shown at, and how they move: for the `comic-reader` and the `photo-viewer` |
 | `hub-shader` | GLSL and OpenGL: backdrops, and the visuals of the `music-player` |
 | `hub-compositor` | The program that has the screen of Hub and of all that it opens (ADR-0091). Knows nothing of Hub but `hub-pipe` |
 | `hub-players` | A module for each player: launch plan, reports, control, BIOS files |
@@ -214,7 +215,7 @@ several, or the compiler has to enforce the direction of a dependency. Otherwise
 
 **Dependencies point toward `hub-core`** (ADR-0013), which depends only on `hub-traits`. `hub-library`, `hub-metadata`,
 `hub-store`, `hub-players`, `hub-netmgr` and `hub-display` may use both, and not each other. `hub-input`, `hub-audio` and `hub-supervisor`
-need only `hub-traits`; `hub-shader`, `hub-colors`, `hub-recorder` and `hub-pipe` nothing of Hub. `hub-display` uses `hub-shader` and `hub-colors`,
+need only `hub-traits`; `hub-shader`, `hub-colors`, `hub-picture`, `hub-recorder` and `hub-pipe` nothing of Hub. `hub-display` uses `hub-shader` and `hub-colors`,
 `hub-players` uses `hub-pipe`, `hub-installer` uses `hub-players`, and
 `hub-browser` uses `hub-installer`. Only `hub-desktop` knows every crate.
 
