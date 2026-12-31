@@ -2,7 +2,8 @@
 
 Hub starts the programs of this workspace with a pipe at their standard input and output. The crate
 `hub-pipe` has both sides of it, and is the place to describe a new message. The `comic-reader`
-and the `file-explorer` (ADR-0075), the `music-player` (ADR-0076) and the `hub-compositor` (ADR-0088, ADR-0091) speak.
+and the `file-explorer` (ADR-0075), the `music-player` (ADR-0076), the `hub-compositor` (ADR-0088, ADR-0091) and the
+`photo-viewer` (ADR-0114) speak.
 
 | | |
 |---|---|
@@ -68,6 +69,18 @@ is `off`, `track` or `album`.
 The `track` of a `status` is not there if nothing plays. It has `title`, `artist`, `plays`, `cover`, `length` and
 `position`, the last two in milliseconds. The position is not said again while the track just goes on.
 
+### photo-viewer thumbnails
+
+| From | Method | Params | |
+|---|---|---|---|
+| Hub | `want` | `photos` | To make small pictures of these, the first first. What was asked for before and is not begun is not made |
+| Program | `made` | `path` | The small picture of this photo is there |
+| Program | `failed` | `path` | There can be none |
+
+Each of the `photos` has its `path` and the `thumbnail`, which is the file to write, in a folder that is there. One
+that is there already is `made` at once. A picture is upright and has the colors of a screen, and nobody ever finds
+half of it.
+
 ### file-explorer
 
 It has no messages of its own. Told to end, it stops copying and deletes what is not complete.
@@ -120,4 +133,5 @@ described in `crates/hub-desktop/src/surround.rs`, as both sides are always of t
 comic-reader --stdio "Akira 1.cbz"        # type {"jsonrpc":"2.0","method":"quit"} to end it
 comic-reader positions                    # the same messages about all comics, and nothing else
 music-player devices                      # a message about what it can play on, and nothing else
+photo-viewer thumbnails                   # waits for want
 ```

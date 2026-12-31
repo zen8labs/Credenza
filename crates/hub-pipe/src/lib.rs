@@ -15,6 +15,7 @@ pub mod compositor;
 pub mod files;
 mod message;
 pub mod music;
+pub mod photo;
 
 pub use app::{Heard, Pipe};
 pub use message::{PROTOCOL, line, quit, read};
