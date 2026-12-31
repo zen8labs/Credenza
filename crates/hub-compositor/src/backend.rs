@@ -4,6 +4,7 @@
 use std::ffi::CStr;
 use std::time::Duration;
 
+use smithay::backend::egl::ffi::egl;
 use smithay::backend::renderer::damage::{Error as DamageError, OutputDamageTracker};
 use smithay::backend::renderer::element::{RenderElement, RenderElementStates};
 use smithay::backend::renderer::gles::{GlesRenderer, ffi};
@@ -36,6 +37,8 @@ pub struct InWindow {
     displays: Vec<Display>,
     /// The id of the one that it is to fill, if that is not up to the desktop.
     wanted: Option<String>,
+    /// Whether the driver leaves it to the desktop when the next frame is due.
+    is_free: bool,
 }
 
 impl InWindow {
@@ -46,6 +49,7 @@ impl InWindow {
             fills,
             displays: Vec::new(),
             wanted: None,
+            is_free: false,
         }
     }
 
@@ -112,6 +116,19 @@ pub struct MouseStyle {
     /// Whether the content moves the way that the wheel is turned.
     pub natural: bool,
     pub left_handed: bool,
+}
+
+/// Has the driver not time the frames of the window that the `renderer` draws in now: the desktop
+/// says when it wants one. NVIDIA's would have each wait for the one before to be seen, and GNOME
+/// then sometimes shows neither, until something else has it draw (ADR-0110).
+fn free(renderer: &GlesRenderer) {
+    let display = renderer.egl_context().display().get_display_handle();
+    // SAFETY: the display is there as long as the handle.
+    #[allow(unsafe_code, reason = "EGL is only there in C")]
+    let is_free = unsafe { egl::SwapInterval(display.handle, 0) } != egl::FALSE;
+    if !is_free {
+        tracing::warn!("the driver times the frames too");
+    }
 }
 
 impl Backend {
@@ -181,8 +198,10 @@ impl Backend {
         damage: &mut OutputDamageTracker,
         elements: &[E],
     ) -> Result<Shown, String> {
-        let window = match self {
-            Self::Window(window) => &mut window.window,
+        let InWindow {
+            window, is_free, ..
+        } = match self {
+            Self::Window(window) => &mut **window,
             Self::Direct(direct) => return Ok(direct.show(damage, elements)),
         };
         let states = {
@@ -192,6 +211,9 @@ impl Backend {
                 .map_err(|error: DamageError<_>| error.to_string())?
                 .states
         };
+        if !std::mem::replace(is_free, true) {
+            free(window.renderer());
+        }
         window.submit(None).map_err(|error| error.to_string())?;
         window.window().request_redraw();
         Ok(Shown::Yes(states))

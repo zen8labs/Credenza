@@ -709,8 +709,12 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   - *Secure Boot* lets no module run that nobody signed. So nothing is offered then, and *Hardware* says why. Enrolling a key is left out.
   - *4 GB have to be free*, for the packages, what they become, and the module while it is built.
   - *Tried* in a virtual machine that pretends to have such a card: the question, saying no, the installation from RPM Fusion with the module (620.85.02), going back as nothing drew, an update that was kept, a kernel
-    without a module, a full drive, no network, and Secure Boot. *Not tried:* any card by NVIDIA. So it is not known whether the `hub-compositor` shows anything with the driver, which card games and mpv take in a computer
-    with two, and whether the picture of the firmware stays without it. `scripts/console.sh` and the image on a USB drive are for that, and no image with this is to be released before.
+    without a module, a full drive, no network, and Secure Boot. Also a Quadro T2000 (595.112.13, next to an Intel card), but only in a window of GNOME that nobody saw: Hub, games with OpenGL and with Vulkan, films, and
+    recording by `nvh264enc`. Once the `hub-compositor` draws with that card, Hub, RetroArch and mpv take it by themselves.
+  - *Not tried:* such a card without a desktop. So it is not known whether the `hub-compositor` shows anything there, and whether the picture of the firmware stays without the driver. `scripts/console.sh` and the image
+    on a USB drive are for that, and no image with this is to be released before.
+  - *In a window, the driver does not time the frames* (`eglSwapInterval(0)`): the desktop says when it wants one. The library of NVIDIA for Wayland (`egl-wayland2` 1.0.2) otherwise has each frame wait for the one
+    before (`wp_fifo_v1` and `wp_commit_timer_v1`), and with GNOME 50 everything stood still as soon as a film began, until the mouse moved.
 - **0075 — Hub and its programs speak JSON-RPC over standard input and output** (`hub-pipe`, [`hub-pipe/README.md`](./crates/hub-pipe/README.md)).
   Standard error is the log. Stopping says `quit` first, and signals after three seconds. The input ends when Hub is gone.
 - **0030 — Players are set up per type, collection and item**, few and typed. Not set means the player's default for mpv and
