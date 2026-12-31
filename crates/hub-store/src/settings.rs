@@ -1,6 +1,6 @@
 //! Settings: single values, by name.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -134,6 +134,8 @@ impl From<KeyboardStyle> for StoredKeyboard {
 struct StoredDisplays {
     chosen: Option<String>,
     modes: BTreeMap<String, StoredMode>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    variable: BTreeSet<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -470,6 +472,7 @@ impl Settings {
         DisplayChoice {
             display: stored.chosen,
             modes: modes.collect(),
+            variable: stored.variable,
         }
     }
 
@@ -487,6 +490,7 @@ impl Settings {
         let own = StoredDisplays {
             chosen: choice.display,
             modes: modes.collect(),
+            variable: choice.variable,
         };
         self.put_json(DISPLAYS, is_own.then_some(own));
     }
@@ -647,6 +651,7 @@ pub(crate) mod tests {
         let choice = DisplayChoice {
             display: Some("DEL-A0B1-7".into()),
             modes: [("DEL-A0B1-7".into(), mode), ("eDP-1".into(), mode)].into(),
+            variable: ["DEL-A0B1-7".into()].into(),
         };
         settings.set_displays(choice.clone());
         assert_eq!(again(&settings).displays(), choice);

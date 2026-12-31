@@ -442,7 +442,7 @@ changed it, and add a new number for a new decision. Numbers are never used agai
     Bars that an emulator draws beside a picture in 4:3 are in its frame, and stay.
   - *The mouse is held* for a program that asks for it, as shooters do, until something of Hub or of the desktop is in front (`lock.rs`). Smithay's window only says
     where the pointer is, so how far the mouse moved is heard from the desktop by the same connection (`mouse.rs`).
-  - *Not there:* X11; variable refresh rates and HDR. Filters came with ADR-0109.
+  - *Not there:* X11 and HDR. Filters came with ADR-0109, and variable refresh rates with ADR-0111.
 - **0089 — The `hub-compositor` shows programs of the system too**: games for the PC, emulators that the user added, and any emulator that is opened by itself.
   None of them has a title bar any more, as the compositor draws none and asks programs to draw none. It replaces gamescope, an unofficial build of 43 MB
   that knew nothing of places on the screen and pictures. *How:* they run outside of the sandbox of a Flatpak, where the compositor cannot, as it needs the libraries in there.
@@ -576,11 +576,25 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   - *What the desktop has is asked over a connection of its own* (`desktop.rs`). Over that of the window, winit took our displays for its own when that moved to another one, and the compositor broke.
   - *The overlay takes its size from the screen that there is*, not from the one at the start. What is around a player is drawn once more after a change: where the processor draws, Mesa has the old size for one frame.
   - *mpv clears its borders* with a color that is see-through (`background-color`). With `border-background=none` it left there what was in the memory, once its window had another size.
-  - *Left out:* something else on a second display, the same on two, turning the picture, scaling (the size of the interface does that), a variable refresh rate, and HDR, which gets a plan of its own.
+  - *Left out:* something else on a second display, the same on two, turning the picture, scaling (the size of the interface does that), and HDR, which gets a plan of its own. A variable refresh rate came with ADR-0111.
     Only the displays of the first graphics card are used, so not those that a notebook has on its second one.
   - *Tried* in a virtual machine with two displays, plugged in and out by QEMU as a cable would be: going from one to the other, to none and back with a game and a film, in full screen and decorated; a start without any; twenty times in a row during a game; a decorated game that was recorded while the resolution changed; from 720 to 2160
     lines and back under an open overlay, a comic and the `music-player`; choosing while Hub was stopped, and while another console showed; on a desktop with `mutter`, which is that of GNOME. *Measured* before and after: half of the frames wait as long, to within a millisecond, and none was lost.
     `labwc`, another desktop, does not move a window that fills a display already. *Not tried:* any real display, so neither a serial number (only in tests) nor a mode that is refused, nor a television that is slow to wake up.
+- **0111 — A display waits for the frames of games and videos, if the user wants that** (`Direct::vary`, `Wishes::varies`): a variable refresh rate, as FreeSync, G-Sync Compatible and HDMI VRR are called together. It is off at
+  first and chosen for each display, with *Variable refresh rate* or `display.variable`. The row is only there if the display can do it. *Why off:* some displays flicker with it, and that cannot be known before.
+  - *Only while a game or a video plays*, from its first frame to its end. Hub itself draws whenever something moves, which is what makes displays flicker, and so the setting can always be reached to turn it off. The overlay
+    changes nothing, as some displays go dark for a moment with each change.
+  - *Turning it on is on trial* for 15 seconds like any choice (ADR-0096), and Hub itself is shown with it meanwhile. Turning it off is not asked about.
+  - *RetroArch keeps the pace of the console itself then* (`vrr_runloop_enable`). Otherwise it runs with the display, which would have no pace of its own any more.
+  - *What moves around the player waits for its next frame*, 50 ms at most from the first change on (`go_along`). Before, each change had a timer of its own, and a late one drew between two frames of the game.
+  - *If the card refuses*, it goes on at the fixed rate, and the log says so.
+  - *Below the lowest rate of the display*, the driver and the display repeat frames. Hub does nothing about it unless a trial shows that it has to.
+  - *On a desktop* nothing of this is there: the desktop decides.
+  - *The log tells how long frames were seen*, as the display says: half of them, and the shortest and longest hundredth. That is how to find out whether it helps.
+  - *Tried* in a virtual machine, whose display cannot do it: a game and a film wait as long as before this change, in full screen and decorated, the row is not there, and a game goes on after displays were plugged in and
+    out and another console showed. RetroArch keeping the pace itself had 59 frames a second on a display with 75 Hz, and none was lost.
+  - *Not tried:* any display that can do it. None was at hand, and the cards of virtual machines cannot. So it is not known whether it works with a real card, nor what a film with 24 frames a second does.
 - **0097 — Without a desktop, Hub restarts the computer and turns it off**, and leaves the console as it was. The question whether to leave Credenza has two more answers there, *Restart computer* and *Turn off computer*.
   *Why:* somebody with a gamepad has no other way, and a desktop has buttons of its own for it. No page and no key of their own, and no suspending.
   - *logind does it* (`power.rs`). The answers are only there if it says at the start that this user may do both without a password (`CanPowerOff`, `CanReboot`), as nobody would ask for one.

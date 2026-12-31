@@ -2,7 +2,7 @@
 //! knows. What that means for those that are connected is found out here, so that it is so even
 //! while Hub is busy, or gone.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use calloop::RegistrationToken;
@@ -29,6 +29,8 @@ pub struct Wanted {
     pub display: Option<String>,
     /// How displays are to show something, by their ids.
     pub modes: BTreeMap<String, DisplayMode>,
+    /// The ids of those that are to wait for the frames of what is played.
+    pub variable: BTreeSet<String>,
 }
 
 /// One way to show something: on which of the displays, and how.
@@ -102,7 +104,31 @@ pub struct Wishes {
     told: Option<Said>,
 }
 
+impl Wishes {
+    /// Whether the display with this `id` is to wait for frames now. Those of Hub itself come whenever
+    /// something moves, and some displays flicker with that, so it is only for a player that `has_pace`.
+    /// While just this is tried out, it is seen at once whether the display bears it.
+    fn varies(&self, id: &str, has_pace: bool) -> bool {
+        let is_kept = self.kept.variable.contains(id);
+        match &self.trial {
+            Some((tried, _)) => tried.variable.contains(id) && (has_pace || !is_kept),
+            None => is_kept && has_pace,
+        }
+    }
+}
+
 impl Screen {
+    /// Has the display wait for the frames of what is played, if it is to do that now, or not any more.
+    pub(crate) fn settle_pace(&mut self) {
+        let There { all, shown, .. } = self.backend.displays();
+        let id = shown.map(|(id, _)| id);
+        let shown = all.iter().find(|display| Some(&display.id) == id.as_ref());
+        let varies = shown.is_some_and(|display| {
+            display.variable && self.wishes.varies(&display.id, self.has_own_pace())
+        });
+        self.backend.vary(varies);
+    }
+
     /// Shows on what is `wanted`, from now on or on `trial`.
     pub fn want(&mut self, wanted: Wanted, trial: bool) {
         self.end_trial();
@@ -158,6 +184,7 @@ impl Screen {
             self.resize();
             self.wanted();
         }
+        self.settle_pace();
         self.tell_displays();
     }
 
@@ -220,6 +247,7 @@ mod tests {
             built_in,
             modes: modes.into(),
             other_card: false,
+            variable: false,
         }
     }
 
@@ -240,6 +268,7 @@ mod tests {
         Wanted {
             display: display.map(Into::into),
             modes: modes.collect(),
+            variable: BTreeSet::new(),
         }
     }
 
@@ -310,5 +339,29 @@ mod tests {
         );
         let without_modes = [display("odd", false, &[])];
         assert!(wanted.attempts(&without_modes).is_empty());
+    }
+
+    #[test]
+    fn a_display_waits_only_for_what_has_a_pace() {
+        let with = |ids: &[&str]| Wanted {
+            variable: ids.iter().map(|id| (*id).into()).collect(),
+            ..Wanted::default()
+        };
+        let mut wishes = Wishes {
+            kept: with(&["tv"]),
+            ..Wishes::default()
+        };
+        assert!(wishes.varies("tv", true) && !wishes.varies("tv", false));
+        assert!(!wishes.varies("panel", true));
+
+        let mut events = calloop::EventLoop::<()>::try_new().unwrap();
+        let timer = Timer::from_duration(TRIAL);
+        let handle = events.handle();
+        let token = handle.insert_source(timer, |_, (), ()| TimeoutAction::Drop);
+        wishes.trial = Some((with(&["tv", "panel"]), token.unwrap()));
+        // What is new in it shows at once, and the rest is as before.
+        assert!(wishes.varies("panel", false) && !wishes.varies("tv", false));
+        assert!(wishes.varies("tv", true));
+        drop(events.dispatch(Duration::ZERO, &mut ()));
     }
 }

@@ -246,6 +246,21 @@ impl Backend {
         }
     }
 
+    /// Has the display wait for frames, or show them at its own rate. A desktop sees to that itself.
+    pub fn vary(&mut self, on: bool) {
+        if let Self::Direct(direct) = self {
+            direct.vary(on);
+        }
+    }
+
+    /// Whether the display waits for frames.
+    pub fn varies(&self) -> bool {
+        match self {
+            Self::Window(_) => false,
+            Self::Direct(direct) => direct.varies(),
+        }
+    }
+
     /// How much larger the desktop counts pixels.
     pub fn scale(&self) -> f64 {
         match self {

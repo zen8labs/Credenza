@@ -1,7 +1,7 @@
 //! What there is to show on, and how (ADR-0096). The compositor finds out which display that means:
 //! it has to know that while Hub is busy, too.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How a display shows something.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -27,6 +27,8 @@ pub struct Display {
     pub modes: Vec<DisplayMode>,
     /// Whether another graphics card has it than the one that draws now.
     pub is_at_other_card: bool,
+    /// Whether it can wait for the frames of a game or a video.
+    pub is_variable: bool,
 }
 
 /// What the user wants of displays, whether they are connected or not.
@@ -36,6 +38,8 @@ pub struct DisplayChoice {
     pub display: Option<String>,
     /// How displays are to show something, by their ids, where that is not what they prefer.
     pub modes: BTreeMap<String, DisplayMode>,
+    /// The ids of those that are to wait for the frames of games and videos.
+    pub variable: BTreeSet<String>,
 }
 
 /// The displays there are, and what is chosen.
@@ -130,6 +134,27 @@ impl Displays {
         }
     }
 
+    /// Whether the display that shows waits for the frames of games and videos.
+    pub fn is_variable(&self) -> bool {
+        let shown = self.shown();
+        shown.is_some_and(|(it, _)| it.is_variable && self.choice.variable.contains(&it.id))
+    }
+
+    /// What to ask for, to have `display`, which shows now, wait for frames or not.
+    pub(crate) fn as_variable(&self, display: &Display, on: bool) -> DisplayRequest {
+        let mut choice = self.choice.clone();
+        if on {
+            choice.variable.insert(display.id.clone());
+        } else {
+            choice.variable.remove(&display.id);
+        }
+        // Not every display bears it. Without it, all is as Hub itself always shows.
+        match on {
+            true => DisplayRequest::Try(choice),
+            false => DisplayRequest::Set(choice),
+        }
+    }
+
     /// Nobody has to say whether to keep what shows already.
     fn ask(&self, choice: DisplayChoice) -> DisplayRequest {
         let is_shown = self.shown().is_some_and(|(display, mode)| {
@@ -174,6 +199,7 @@ pub(crate) mod tests {
             is_built_in: false,
             modes: vec![UHD, HD, FAST, mode(1920, 1080, 50_000)],
             is_at_other_card: false,
+            is_variable: true,
         };
         let panel = Display {
             id: "panel".into(),
@@ -194,6 +220,7 @@ pub(crate) mod tests {
         DisplayChoice {
             display: display.map(Into::into),
             modes: modes.collect(),
+            variable: BTreeSet::new(),
         }
     }
 
@@ -234,6 +261,26 @@ pub(crate) mod tests {
         displays.choice = choice(Some("tv"), &[]);
         // Which one that is, is not known here.
         assert_eq!(displays.on(None), DisplayRequest::Try(choice(None, &[])));
+    }
+
+    #[test]
+    fn waiting_for_frames_is_tried_but_not_doing_so_is_not() {
+        let mut displays = displays(UHD);
+        let tv = displays.all[0].clone();
+        assert!(!displays.is_variable());
+        let on = DisplayChoice {
+            variable: ["tv".into()].into(),
+            ..choice(None, &[])
+        };
+        let tried = DisplayRequest::Try(on.clone());
+        assert_eq!(displays.as_variable(&tv, true), tried);
+        displays.choice = on;
+        assert!(displays.is_variable());
+        let off = DisplayRequest::Set(choice(None, &[]));
+        assert_eq!(displays.as_variable(&tv, false), off);
+        // It may be another one by the same name.
+        displays.all[0].is_variable = false;
+        assert!(!displays.is_variable());
     }
 
     #[test]

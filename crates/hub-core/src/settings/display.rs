@@ -2,7 +2,7 @@
 
 use crate::display::{Display, DisplayMode, Displays};
 
-use super::{Action, Row, SettingsPages, SettingsRequest};
+use super::{Action, Row, SettingsPages, SettingsRequest, ViewControl};
 
 impl SettingsPages {
     /// What there is to choose about displays. Nothing if all of it is up to the desktop.
@@ -31,7 +31,13 @@ impl SettingsPages {
                 now,
                 |mode: DisplayMode| (texts.hertz)(mode.refresh),
             );
-            [size, refresh]
+            let variable = display.is_variable.then(|| {
+                let is_on = displays.is_variable();
+                let request = SettingsRequest::Display(displays.as_variable(display, !is_on));
+                let row = Row::new(texts.variable_refresh_rate, Action::Request(request));
+                row.control(ViewControl::Switch(is_on))
+            });
+            [size, refresh].into_iter().chain(variable)
         });
         display.into_iter().chain(modes).collect()
     }

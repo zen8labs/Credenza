@@ -93,7 +93,9 @@ impl Screen {
             return;
         }
         self.is_due = false;
-        self.goes_along = false;
+        if let Some(timer) = self.goes_along.take() {
+            self.events.remove(timer);
+        }
         let surfaces = self.surfaces();
         if surfaces.is_empty() || self.is_between() {
             // What was there stays. The window opens with the first frame of Hub.
@@ -265,7 +267,10 @@ impl Screen {
                 |surface, _| surface_presentation_feedback_flags_from_states(surface, states),
             );
         }
-        let refresh = Refresh::fixed(self.frame_time());
+        let refresh = match self.backend.varies() {
+            true => Refresh::variable(self.frame_time()),
+            false => Refresh::fixed(self.frame_time()),
+        };
         feedback.presented(now, refresh, 0, wp_presentation_feedback::Kind::empty());
         let display = self.display();
         for client in waiting.into_values() {

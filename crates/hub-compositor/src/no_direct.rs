@@ -35,6 +35,14 @@ impl Direct {
         match *self {}
     }
 
+    pub fn vary(&mut self, _: bool) {
+        match *self {}
+    }
+
+    pub fn varies(&self) -> bool {
+        match *self {}
+    }
+
     pub fn renderer(&mut self) -> &mut GlesRenderer {
         match *self {}
     }

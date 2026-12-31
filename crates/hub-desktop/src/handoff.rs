@@ -220,7 +220,7 @@ impl Handoff {
             | PlayerRequest::Add {
                 item, listening, ..
             } => {
-                self.release(&item.title, Some(item.id), true);
+                self.release(&item.title, Some(item.id), (true, false));
                 music.play(item.title.clone(), listening);
                 self.store_music(item);
             }
@@ -259,7 +259,7 @@ impl Handoff {
                 MusicAction::Next => music.ask(&Ask::Next),
                 MusicAction::Open => {
                     let track = music.track().unwrap_or_default();
-                    self.release(&track.title, None, true);
+                    self.release(&track.title, None, (true, false));
                     music.show();
                 }
             },
@@ -289,8 +289,12 @@ impl Handoff {
     /// Has the player of `plan` take the screen, or a part of it if the `frame` says so.
     fn start(&self, title: String, item: Option<KeptItem>, plan: LaunchPlan, frame: Option<Frame>) {
         let id = item.as_ref().map(|item| item.id);
+        let own_pace = item.as_ref().is_some_and(|item| match item.kind {
+            ContentKind::Game | ContentKind::Video => true,
+            ContentKind::Comic | ContentKind::Music => false,
+        });
         // The overlay is for what is played.
-        self.release(&title, id, item.is_some());
+        self.release(&title, id, (item.is_some(), own_pace));
         let (plan, framed) = match &self.screen {
             Some(screen) => {
                 let (plan, framed) = around::frame(&title, plan, frame);
@@ -336,7 +340,7 @@ impl Handoff {
         match turn.flatten() {
             Some(Turn::Away) => {
                 let track = self.music.track().unwrap_or_default();
-                self.release(&track.title, None, true);
+                self.release(&track.title, None, (true, false));
             }
             Some(Turn::Back) => {
                 self.drop_overlay();
@@ -610,12 +614,13 @@ impl Handoff {
         }
     }
 
-    /// Lets go of everything the player needs. If it `has_overlay`, that can be opened over it.
-    fn release(&self, title: &str, item: Option<ItemId>, has_overlay: bool) {
+    /// Lets go of everything the player needs. If it `has_overlay`, that can be opened over it, and a display may
+    /// wait for its frames if it has an `own_pace`.
+    fn release(&self, title: &str, item: Option<ItemId>, (has_overlay, own_pace): (bool, bool)) {
         if let Some(screen) = &self.screen {
             self.surround();
             let key = has_overlay && self.storage.settings.borrow().overlay_key();
-            screen.say(compositor::plays(true, key));
+            screen.say(compositor::plays(key, own_pace));
         }
         self.session.set_playing(title, item);
         self.frontend.pause_installs();
@@ -632,7 +637,7 @@ impl Handoff {
     fn restore(&self) {
         self.over.key.take();
         if let Some(screen) = &self.screen {
-            screen.say(compositor::plays(false, false));
+            screen.say(compositor::is_over());
             self.clear_around();
         }
         self.session.sounds().restore();

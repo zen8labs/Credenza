@@ -987,7 +987,12 @@ impl Session {
             dead_zone: self.players.dead_zone(&style),
             vibration: style.vibration,
         };
-        let plan = retroarch.launch_plan(system, game, (&settings, anew), &gamepads);
+        let is_variable = {
+            let hub = self.hub.borrow();
+            let displays = hub.state().preferences().displays.as_ref();
+            displays.is_some_and(Displays::is_variable)
+        };
+        let plan = retroarch.launch_plan(system, game, (&settings, anew), &gamepads, is_variable);
         let texts = &self.storage.texts().messages;
         plan.inspect_err(|unplayable| {
             self.fail(&match unplayable {

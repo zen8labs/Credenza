@@ -88,10 +88,23 @@ pub fn may_glow(plan: LaunchPlan) -> LaunchPlan {
     plan.env(GLOW, "1")
 }
 
-/// The line that says that a player comes, or is over. If `overlay_key`, Shift+Tab is heard by the
-/// compositor and not by the player.
-pub fn plays(on: bool, overlay_key: bool) -> Option<String> {
-    hub_pipe::line(&Asked::Plays { on, overlay_key })
+/// The line that says that a player comes. If `overlay_key`, Shift+Tab is heard by the compositor and not by
+/// the player, and a display may wait for its frames if it has an `own_pace`.
+pub fn plays(overlay_key: bool, own_pace: bool) -> Option<String> {
+    hub_pipe::line(&Asked::Plays {
+        on: true,
+        overlay_key,
+        own_pace,
+    })
+}
+
+/// The line that says that the player is over.
+pub fn is_over() -> Option<String> {
+    hub_pipe::line(&Asked::Plays {
+        on: false,
+        overlay_key: false,
+        own_pace: false,
+    })
 }
 
 /// The line that says that the player was asked to end.
@@ -182,6 +195,7 @@ pub fn displays(choice: &DisplayChoice, trial: bool) -> Option<String> {
     hub_pipe::line(&Asked::Display {
         display: choice.display.clone(),
         modes: modes.collect(),
+        variable: choice.variable.clone(),
         trial,
     })
 }
@@ -194,6 +208,7 @@ pub fn display(said: pipe::Display) -> Display {
         port: said.port,
         is_built_in: said.built_in,
         is_at_other_card: said.other_card,
+        is_variable: said.variable,
         modes: said.modes.into_iter().map(mode).collect(),
     }
 }

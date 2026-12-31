@@ -23,6 +23,7 @@ fn a_display_is_chosen_by_its_name() {
         "Display Automatic",
         "Resolution 3840 × 2160",
         "Refresh rate 60 Hz",
+        "Variable refresh rate Off",
     ];
     assert_eq!(labels(&pages), expected);
     press(&mut pages, &[Confirm]);
@@ -44,6 +45,24 @@ fn rates_are_those_of_the_resolution() {
     assert_eq!(labels(&pages)[2], "Refresh rate 119.88 Hz");
     press(&mut pages, &[Down, Down, Confirm]);
     assert_eq!(labels(&pages), ["119.88 Hz ✓", "60 Hz ", "50 Hz "]);
+}
+
+#[test]
+fn only_a_display_that_can_wait_for_frames_is_asked_to() {
+    let mut there = displays(mode(3840, 2160, 60_000));
+    let mut pages = pages(with(there.clone()));
+    open(&mut pages, &["Display"]);
+    let tried = press(&mut pages, &[Down, Down, Down, Confirm]);
+    let on = DisplayChoice {
+        variable: ["tv".into()].into(),
+        ..DisplayChoice::default()
+    };
+    let expected = SettingsRequest::Display(DisplayRequest::Try(on));
+    assert_eq!(tried, Some(expected));
+
+    there.all[0].is_variable = false;
+    pages.set_preferences(with(there));
+    assert_eq!(labels(&pages).len(), 3);
 }
 
 #[test]

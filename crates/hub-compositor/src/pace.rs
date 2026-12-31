@@ -2,34 +2,62 @@
 
 use std::time::{Duration, Instant};
 
-/// How long frames waited, counted by tenths of milliseconds: enough to tell what most did.
+/// How long something took, counted by tenths of milliseconds: enough to tell what most did.
 const STEPS: usize = 1000;
+/// How long a step is.
+const STEP: Duration = Duration::from_micros(100);
 
 /// How soon the next frame of a player comes that goes on.
 pub const SOON: Duration = Duration::from_millis(50);
 
+/// Frames by how long something took with them. The last step is for all that took longer.
+struct Times(Vec<u32>);
+
+impl Default for Times {
+    fn default() -> Self {
+        Self(vec![0; STEPS])
+    }
+}
+
+impl Times {
+    fn add(&mut self, time: Duration) {
+        let step = time.as_micros() / STEP.as_micros();
+        let step = usize::try_from(step).unwrap_or(STEPS).min(STEPS - 1);
+        self.0[step] += 1;
+    }
+
+    fn count(&self) -> u32 {
+        self.0.iter().sum()
+    }
+
+    /// Within what time it was for so many of a hundred frames.
+    fn within(&self, percent: u32) -> Duration {
+        let mut left = u64::from(self.count()) * u64::from(percent);
+        let step = self.0.iter().position(|count| {
+            left = left.saturating_sub(u64::from(*count) * 100);
+            left == 0
+        });
+        let step = step.and_then(|step| u32::try_from(step).ok());
+        step.map_or(Duration::ZERO, |step| STEP * (step + 1))
+    }
+}
+
+#[derive(Default)]
 pub struct Pace {
     /// When the last frame came.
     last: Option<Instant>,
     /// When the frame came that was not drawn yet.
     waiting: Option<Instant>,
-    /// Frames by how long they waited. The last one is for all that waited longer.
-    waits: Vec<u32>,
-    drawn: u32,
+    /// How long frames waited to be drawn.
+    waits: Times,
+    /// Whether one was drawn that was not seen yet.
+    is_coming: bool,
+    /// When one was seen last, by the clock of the display.
+    seen: Option<Duration>,
+    /// How long each was seen until the next one, if the display tells.
+    gaps: Times,
     /// Those that another one took the place of before they were drawn.
     dropped: u32,
-}
-
-impl Default for Pace {
-    fn default() -> Self {
-        Self {
-            last: None,
-            waiting: None,
-            waits: vec![0; STEPS],
-            drawn: 0,
-            dropped: 0,
-        }
-    }
 }
 
 impl Pace {
@@ -55,21 +83,25 @@ impl Pace {
     /// Takes in that what came is drawn.
     pub fn drew(&mut self, now: Instant) {
         if let Some(since) = self.waiting.take() {
-            let step = now.duration_since(since).as_micros() / 100;
-            let step = usize::try_from(step).unwrap_or(STEPS).min(STEPS - 1);
-            self.waits[step] += 1;
-            self.drawn += 1;
+            self.waits.add(now.duration_since(since));
+            self.is_coming = true;
         }
     }
 
-    /// Within what time so many of a hundred frames were drawn.
-    fn within(&self, percent: u32) -> Duration {
-        let mut left = u64::from(self.drawn) * u64::from(percent);
-        let step = self.waits.iter().position(|count| {
-            left = left.saturating_sub(u64::from(*count) * 100);
-            left == 0
-        });
-        Duration::from_micros(step.map_or(0, |step| step as u64 * 100 + 100))
+    /// Takes in that the display shows what was drawn last since `at`.
+    #[cfg_attr(
+        not(feature = "direct"),
+        allow(dead_code, reason = "a desktop does not say when")
+    )]
+    pub fn seen(&mut self, at: Duration) {
+        if !std::mem::take(&mut self.is_coming) {
+            return;
+        }
+        let gap = self.seen.replace(at).map(|last| at.saturating_sub(last));
+        // Else the player stood still meanwhile.
+        if let Some(gap) = gap.filter(|gap| *gap < STEP * STEPS as u32) {
+            self.gaps.add(gap);
+        }
     }
 }
 
@@ -129,12 +161,17 @@ impl CatchUp {
 
 impl std::fmt::Display for Pace {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (drawn, dropped) = (self.drawn, self.dropped);
-        let (half, most) = (self.within(50), self.within(99));
+        let (drawn, dropped) = (self.waits.count(), self.dropped);
+        let (half, most) = (self.waits.within(50), self.waits.within(99));
         write!(
             f,
             "{drawn} frames drawn, {dropped} dropped, half within {half:?}, 99% within {most:?}"
-        )
+        )?;
+        if self.gaps.count() > 0 {
+            let [few, half, most] = [1, 50, 99].map(|percent| self.gaps.within(percent));
+            write!(f, ", seen for {half:?}, 1% for {few:?}, 99% for {most:?}")?;
+        }
+        Ok(())
     }
 }
 
@@ -158,9 +195,34 @@ mod tests {
         assert!(!pace.goes_on(at(99 * 16_000) + SOON));
         // Nothing new to draw.
         pace.drew(at(5_000_000));
-        assert_eq!((pace.drawn, pace.dropped), (100, 0));
-        assert_eq!(pace.within(50), Duration::from_micros(1_100));
-        assert_eq!(pace.within(99), Duration::from_micros(9_100));
+        assert_eq!((pace.waits.count(), pace.dropped), (100, 0));
+        assert_eq!(pace.waits.within(50), Duration::from_micros(1_100));
+        assert_eq!(pace.waits.within(99), Duration::from_micros(9_100));
+        assert!(!pace.to_string().contains("seen"));
+    }
+
+    #[test]
+    fn it_is_told_how_evenly_frames_are_seen() {
+        // 50 of them a second, on a display that shows 60.
+        let mut pace = Pace::default();
+        let start = Instant::now();
+        let mut at = Duration::ZERO;
+        for frame in 0..100 {
+            pace.came(start);
+            pace.drew(start);
+            at += Duration::from_micros(if frame % 5 == 0 { 33_333 } else { 16_667 });
+            pace.seen(at);
+            // Something else is drawn.
+            pace.seen(at + Duration::from_millis(5));
+        }
+        assert_eq!(pace.gaps.count(), 99);
+        assert_eq!(pace.gaps.within(50), Duration::from_micros(16_700));
+        assert_eq!(pace.gaps.within(99), Duration::from_micros(33_400));
+        // Nothing came while it was held.
+        pace.came(start);
+        pace.drew(start);
+        pace.seen(at + Duration::from_secs(9));
+        assert_eq!(pace.gaps.count(), 99);
     }
 
     #[test]
@@ -181,7 +243,7 @@ mod tests {
         pace.came(start);
         pace.came(start);
         pace.drew(start + Duration::from_secs(9));
-        assert_eq!((pace.drawn, pace.dropped), (1, 1));
-        assert_eq!(pace.within(99), Duration::from_millis(100));
+        assert_eq!((pace.waits.count(), pace.dropped), (1, 1));
+        assert_eq!(pace.waits.within(99), Duration::from_millis(100));
     }
 }

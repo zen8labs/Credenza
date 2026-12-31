@@ -1,7 +1,7 @@
 //! What can be set without the interface, by name (ADR-0069). It is the same that the settings
 //! tab changes, in the same place: a value that is taken here is one that could be chosen there.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
@@ -60,6 +60,8 @@ pub enum Setting {
     Display,
     /// How each display shows something.
     DisplayModes,
+    /// Which displays wait for the frames of games and videos.
+    DisplayVariable,
     KeyLayout,
     KeyDelay,
     KeyRate,
@@ -134,6 +136,7 @@ impl Setting {
             Self::MicrophoneVolume,
             Self::Display,
             Self::DisplayModes,
+            Self::DisplayVariable,
             Self::KeyLayout,
             Self::KeyDelay,
             Self::KeyRate,
@@ -187,6 +190,7 @@ impl Setting {
             Self::MicrophoneVolume => "sound.microphone-volume".into(),
             Self::Display => "display".into(),
             Self::DisplayModes => "display.modes".into(),
+            Self::DisplayVariable => "display.variable".into(),
             Self::KeyLayout => "keyboard.layout".into(),
             Self::KeyDelay => "keyboard.delay".into(),
             Self::KeyRate => "keyboard.rate".into(),
@@ -409,6 +413,10 @@ impl Config<'_> {
                         .collect(),
                 )
             }
+            Setting::DisplayVariable => {
+                let ids = setup.displays.variable.into_iter();
+                Value::Array(ids.map(Value::from).collect())
+            }
             Setting::KeyLayout => {
                 let layout = setup.keyboard.layout.as_ref().map(key_layouts::text);
                 layout.unwrap_or_else(|| SYSTEM.into()).into()
@@ -481,13 +489,24 @@ impl Config<'_> {
             let modes = values.map(modes_of).transpose()?.unwrap_or_default();
             return Ok(displays(move |choice| DisplayChoice { modes, ..choice }));
         }
+        if *setting == Setting::DisplayVariable {
+            let variable = match values {
+                None => BTreeSet::new(),
+                Some([none]) if none == NONE => BTreeSet::new(),
+                Some(ids) => ids.iter().cloned().collect(),
+            };
+            ensure!(!variable.contains(""), "a display has a name");
+            return Ok(displays(move |choice| DisplayChoice { variable, ..choice }));
+        }
         let value = match values {
             None => None,
             Some([value]) => Some(value.as_str()),
             Some(_) => bail!("it has one value"),
         };
         Ok(match *setting {
-            Setting::Folders(_) | Setting::DisplayModes => unreachable!("seen to above"),
+            Setting::Folders(_) | Setting::DisplayModes | Setting::DisplayVariable => {
+                unreachable!("seen to above")
+            }
             Setting::Language => {
                 let codes = Language::ALL.iter().map(|language| language.code());
                 let language = value.map_or(Ok(Language::default()), |value| {
@@ -1000,6 +1019,7 @@ mod tests {
             ("output", "TV", "system"),
             ("display", "DEL-A0B1-7", "automatic"),
             ("display.modes", "a=b=1920x1080@59.94", "none"),
+            ("display.variable", "DEL-A0B1-7", "none"),
             ("background-music.video", "off", "default"),
             ("background-music.games", "/ü b.ogg", "default"),
             ("online", "on", "off"),
@@ -1027,6 +1047,7 @@ mod tests {
             ("accent", "red"),
             ("time.format", "13h"),
             ("display.modes", "eDP-1=1920x1080"),
+            ("display.variable", ""),
             ("time.zone", "Mars/Olympus_Mons"),
             ("volume.music", "101"),
             ("folders.games", "roms"),

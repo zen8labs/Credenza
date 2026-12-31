@@ -107,13 +107,15 @@ impl Install {
         std::fs::write(mark, version)
     }
 
-    /// How `game`, which is for `system`, is started as `settings` say.
+    /// How `game`, which is for `system`, is started as `settings` say, for a display that waits for each frame if
+    /// it `is_variable`.
     pub fn launch_plan(
         &self,
         system: System,
         game: &LibraryItem,
         settings: (&GameSettings, bool),
         gamepads: &Gamepads,
+        is_variable: bool,
     ) -> Result<LaunchPlan, Unplayable> {
         let core = settings.0.core.as_deref().or(system.default_core());
         let core = core.ok_or(Unplayable::NoEmulator)?;
@@ -129,9 +131,9 @@ impl Install {
             // Those of an earlier version may do.
             tracing::error!(core, %error, "cannot copy the files a core needs");
         }
-        let plan = self
-            .retroarch
-            .launch_plan(system, &game.source, settings, gamepads);
+        let plan =
+            self.retroarch
+                .launch_plan(system, &game.source, settings, gamepads, is_variable);
         plan.ok_or(Unplayable::NoEmulator)
     }
 }
@@ -179,6 +181,7 @@ mod tests {
                 &game(system),
                 (&settings, false),
                 &Gamepads::default(),
+                false,
             )
         };
         let plain = GameSettings::default;

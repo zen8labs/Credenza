@@ -43,6 +43,8 @@ Credenza uses one display at a time: an external one if there is any, or else th
 
 **Settings › Display** changes the display, resolution and refresh rate. A change is undone after 15 seconds unless you confirm it. Credenza remembers it for each display.
 
+**Variable refresh rate** has the display follow the frames of games and videos (FreeSync, G-Sync Compatible, HDMI VRR). It is off by default, and only listed if your display supports it. If the picture flickers, turn it off there, or with `credenza config unset display.variable`. It has not been tried on real displays yet.
+
 - A running recording ends, and is saved, when the resolution changes.
 - With two graphics cards, the one your display is connected to does all the work. Connect the display to the faster one. Credenza restarts to switch between them.
 

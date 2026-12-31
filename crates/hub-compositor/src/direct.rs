@@ -11,7 +11,8 @@ use hub_pipe::compositor::{Display, DisplayMode};
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
 use smithay::backend::drm::{
-    DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmEvent, GbmBufferedSurface,
+    DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmEvent, DrmEventMetadata, DrmEventTime,
+    GbmBufferedSurface,
 };
 use smithay::backend::egl::{EGLContext, EGLDisplay};
 use smithay::backend::input::InputEvent;
@@ -222,8 +223,8 @@ impl Direct {
             screen.input(event);
         });
         heard.map_err(|error| failed(error.to_string()))?;
-        let flipped = events.insert_source(flips, |event, _, screen| match event {
-            DrmEvent::VBlank(_) => screen.flipped(),
+        let flipped = events.insert_source(flips, |event, about, screen| match event {
+            DrmEvent::VBlank(_) => screen.flipped(about.as_ref()),
             DrmEvent::Error(error) => tracing::error!(%error, "the screen does not go on"),
         });
         flipped.map_err(|error| failed(error.to_string()))?;
@@ -431,6 +432,7 @@ impl Direct {
             connector: info.handle(),
             display: Display {
                 modes: shown,
+                variable: self.can_vary(info.handle()),
                 ..cards::display(port, self.edid(info.handle()).as_deref())
             },
             modes,
@@ -439,18 +441,51 @@ impl Direct {
 
     /// What the display at `connector` says of itself, if it does.
     fn edid(&self, connector: connector::Handle) -> Option<Vec<u8>> {
+        let (kind, value) = self.property(connector, "EDID")?;
+        let property::Value::Blob(blob) = kind.convert_value(value) else {
+            return None;
+        };
+        // There is none while nothing is connected.
+        (blob != 0).then(|| self.drm.get_property_blob(blob).ok())?
+    }
+
+    /// Whether the display at `connector` can wait for frames. Cards without atomic changes cannot have it do so.
+    fn can_vary(&self, connector: connector::Handle) -> bool {
+        let can = self.property(connector, "vrr_capable");
+        self.drm.is_atomic() && can.is_some_and(|(_, value)| value != 0)
+    }
+
+    /// What the kernel says of the `connector` under this `name`, and what kind of value that is.
+    fn property(
+        &self,
+        connector: connector::Handle,
+        name: &str,
+    ) -> Option<(property::ValueType, property::RawValue)> {
         let properties = self.drm.get_properties(connector).ok()?;
-        for (handle, value) in &properties {
+        properties.iter().find_map(|(handle, value)| {
             let info = self.drm.get_property(*handle).ok()?;
-            if info.name().to_bytes() == b"EDID" {
-                let property::Value::Blob(blob) = info.value_type().convert_value(*value) else {
-                    return None;
-                };
-                // There is none while nothing is connected.
-                return (blob != 0).then(|| self.drm.get_property_blob(blob).ok())?;
+            (info.name().to_bytes() == name.as_bytes()).then(|| (info.value_type(), *value))
+        })
+    }
+
+    /// Has the display wait for frames from the next one on, or not any more.
+    pub fn vary(&mut self, on: bool) {
+        // Another surface is there once this console is on again.
+        let lit = self.lit.as_ref().filter(|_| self.is_on);
+        let Some(lit) = lit.filter(|lit| lit.surface.vrr_enabled() != on) else {
+            return;
+        };
+        match lit.surface.use_vrr(on) {
+            Ok(()) => tracing::info!(on, id = lit.id, "a variable refresh rate"),
+            Err(error) => {
+                tracing::warn!(on, id = lit.id, %error, "the refresh rate stays as it is")
             }
         }
-        None
+    }
+
+    pub fn varies(&self) -> bool {
+        let lit = self.lit.as_ref();
+        lit.is_some_and(|lit| lit.surface.vrr_enabled())
     }
 
     /// Has the display at `connector` show what is drawn from now on.
@@ -497,6 +532,8 @@ impl Direct {
                 if !std::mem::replace(&mut self.has_failed, true) {
                     tracing::warn!(error, "a frame is lost");
                 }
+                // smithay does not find out before whether the card takes it, and no frame would show any more.
+                self.vary(false);
                 Shown::Nowhere(USUAL_TIME)
             }
         }
@@ -595,7 +632,10 @@ impl Screen {
         }
     }
 
-    fn flipped(&mut self) {
+    fn flipped(&mut self, about: Option<&DrmEventMetadata>) {
+        if let Some(DrmEventTime::Monotonic(at)) = about.map(|about| about.time) {
+            self.pace.seen(at);
+        }
         if let Some(direct) = self.direct() {
             direct.flipped();
         }

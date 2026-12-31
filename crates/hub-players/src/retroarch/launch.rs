@@ -256,13 +256,15 @@ impl RetroArch {
     }
 
     /// Builds the launch plan that runs `content` for `system` as `settings` say. There is none
-    /// for a console without a core, unless `settings` name one.
+    /// for a console without a core, unless `settings` name one. If `is_variable`, the display waits for
+    /// each frame.
     pub fn launch_plan(
         &self,
         system: System,
         content: &Path,
         (settings, anew): (&GameSettings, bool),
         gamepads: &Gamepads,
+        is_variable: bool,
     ) -> Option<LaunchPlan> {
         let core = settings.core.as_deref().or(system.default_core())?;
         let own = self.kept.join("retroarch");
@@ -291,7 +293,11 @@ impl RetroArch {
         let picture = graphics(core).on(system).picture(settings);
         let always = ALWAYS.iter().chain(drawing);
         let always = always.map(|(key, value)| (*key, value.to_string()));
+        // The game has the pace of its console then. Else it would run as fast as the display can, held back
+        // only by its sound, and that comes in pieces.
+        let pace = [("vrr_runloop_enable", is_variable.to_string())];
         let configuration = always
+            .chain(pace)
             .chain(paths)
             .chain(lines((settings, anew), system, picture))
             .chain(gamepads.lines())
@@ -416,6 +422,7 @@ mod tests {
             Path::new(content),
             (settings, false),
             gamepads,
+            false,
         )
     }
 
@@ -524,6 +531,7 @@ mod tests {
             content,
             (&options, true),
             &Gamepads::default(),
+            false,
         );
         let plan = plan.unwrap();
         let value = |key| config::value(settings(&plan), key);
@@ -658,6 +666,26 @@ mod tests {
         assert_eq!(shape, "0");
         has(&options, "mupen64plus-parallel-rdp-upscaling", "8x");
         assert_eq!(drawn(System::Snes), ("0".into(), String::new()));
+    }
+
+    #[test]
+    fn a_game_has_a_pace_of_its_own_if_the_display_waits_for_it() {
+        let retroarch = RetroArch::new("/hub/retroarch", "/data/games", "/pictures");
+        let game = GameSettings::default();
+        for (is_variable, paced) in [(true, "true"), (false, "false")] {
+            let gamepads = Gamepads::default();
+            let content = Path::new("a.sfc");
+            let plan = retroarch.launch_plan(
+                System::Snes,
+                content,
+                (&game, false),
+                &gamepads,
+                is_variable,
+            );
+            let plan = plan.unwrap();
+            let value = config::value(settings(&plan), "vrr_runloop_enable");
+            assert_eq!(value, Some(paced));
+        }
     }
 
     #[test]

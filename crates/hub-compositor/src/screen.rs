@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, anyhow};
 use calloop::generic::Generic;
 use calloop::timer::{TimeoutAction, Timer};
-use calloop::{EventLoop, Interest, LoopHandle, LoopSignal, Mode as Trigger, PostAction};
+use calloop::{
+    EventLoop, Interest, LoopHandle, LoopSignal, Mode as Trigger, PostAction, RegistrationToken,
+};
 use hub_pipe::Pipe;
 use hub_pipe::compositor::{Asked, Layer, Said};
 use smithay::backend::allocator::dmabuf::Dmabuf;
@@ -108,6 +110,8 @@ pub struct Screen {
     late: Vec<ToplevelSurface>,
     /// Whether something is played, as Hub says.
     plays: bool,
+    /// Whether that has a pace of its own.
+    is_paced: bool,
     is_ending: bool,
     pub(crate) popups: PopupManager,
     pub(crate) seat: Seat<Self>,
@@ -123,8 +127,8 @@ pub struct Screen {
     pub(crate) events: LoopHandle<'static, Self>,
     /// Whether something is to be drawn, or to be answered at least.
     pub(crate) is_due: bool,
-    /// Whether something is to be drawn with the next frame of the player.
-    pub(crate) goes_along: bool,
+    /// What draws something without the next frame of the player, if that does not come soon.
+    pub(crate) goes_along: Option<RegistrationToken>,
     /// Whether the desktop wants a frame.
     pub(crate) is_wanted: bool,
     pub(crate) catch_up: CatchUp,
@@ -229,6 +233,7 @@ impl Screen {
             windows: Default::default(),
             late: Vec::new(),
             plays: false,
+            is_paced: false,
             is_ending: false,
             popups: PopupManager::default(),
             seat,
@@ -240,7 +245,7 @@ impl Screen {
             clock,
             events: events.handle(),
             is_due: false,
-            goes_along: false,
+            goes_along: None,
             is_wanted: true,
             catch_up: CatchUp::default(),
             drawn: None,
@@ -289,6 +294,12 @@ impl Screen {
         self.seen(Layer::Player).next().is_some()
     }
 
+    /// Whether what is played has shown something, at a pace of its own. It still counts while that is held, as some
+    /// displays go dark for a moment with each change.
+    pub(crate) fn has_own_pace(&self) -> bool {
+        self.is_paced && self.is_shown
+    }
+
     /// Whether the player is between two windows, or is about to end. What it showed stays.
     pub(crate) fn is_between(&self) -> bool {
         self.plays && self.is_shown && !self.has_player()
@@ -297,16 +308,22 @@ impl Screen {
     /// Does what Hub asks for.
     pub fn follow(&mut self, asked: Asked) {
         match asked {
-            Asked::Plays { on, overlay_key } => {
+            Asked::Plays {
+                on,
+                overlay_key,
+                own_pace,
+            } => {
                 if self.plays && !on && self.is_shown {
                     tracing::info!("the player is over: {}", self.pace);
                 }
                 self.plays = on;
+                self.is_paced = on && own_pace;
                 self.has_overlay_key = on && overlay_key;
                 (self.is_shown, self.is_ending) = (false, false);
                 (self.pace, self.catch_up) = (Pace::default(), CatchUp::default());
                 self.place(Region::Whole, false);
                 self.look = None;
+                self.settle_pace();
                 self.is_due = true;
             }
             Asked::Ends => self.is_ending = true,
@@ -335,8 +352,16 @@ impl Screen {
             Asked::Display {
                 display,
                 modes,
+                variable,
                 trial,
-            } => self.want(Wanted { display, modes }, trial),
+            } => {
+                let wanted = Wanted {
+                    display,
+                    modes,
+                    variable,
+                };
+                self.want(wanted, trial);
+            }
             Asked::Keyboard {
                 layout,
                 variant,
@@ -688,14 +713,19 @@ impl Screen {
             self.is_due = true;
             return;
         }
-        self.goes_along = true;
+        // Counted from the first change that was not drawn yet.
+        if self.goes_along.is_some() {
+            return;
+        }
         let late = |_, (): &mut (), screen: &mut Self| {
-            screen.is_due |= screen.goes_along;
+            screen.goes_along = None;
+            screen.is_due = true;
             TimeoutAction::Drop
         };
         let timer = Timer::from_duration(SOON);
-        if self.events.insert_source(timer, late).is_err() {
-            self.is_due = true;
+        match self.events.insert_source(timer, late) {
+            Ok(timer) => self.goes_along = Some(timer),
+            Err(_) => self.is_due = true,
         }
     }
 
@@ -712,6 +742,7 @@ impl Screen {
                 tracing::info!("the player shows its first frame");
                 self.is_shown = true;
                 self.say(&Said::Shown);
+                self.settle_pace();
             }
             self.pace.came(Instant::now());
         }

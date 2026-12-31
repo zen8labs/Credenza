@@ -1,6 +1,6 @@
 //! What Hub asks the `hub-compositor` for, and what that says.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -66,6 +66,9 @@ pub struct Display {
     /// something is not known then.
     #[serde(default)]
     pub other_card: bool,
+    /// Whether it can wait for a frame, rather than show one at its own rate. A desktop does not say.
+    #[serde(default)]
+    pub variable: bool,
 }
 
 /// How what is played is to look.
@@ -87,11 +90,14 @@ pub enum Filter {
 #[serde(tag = "method", content = "params", rename_all = "kebab-case")]
 pub enum Asked {
     /// A player is about to come, or is over. Between two windows of one that was seen, what it
-    /// showed last stays. With `overlay_key`, Shift+Tab is for Hub meanwhile.
+    /// showed last stays. With `overlay_key`, Shift+Tab is for Hub meanwhile. One with a pace of its own,
+    /// as a game or a video has, is what a display waits for, if it does that.
     Plays {
         on: bool,
         #[serde(default)]
         overlay_key: bool,
+        #[serde(default)]
+        own_pace: bool,
     },
     /// The player was asked to end. What it opens from now on is not to be seen.
     Ends,
@@ -124,6 +130,9 @@ pub enum Asked {
         /// How they are to show something, by their ids. The others do as they prefer.
         #[serde(default)]
         modes: BTreeMap<String, DisplayMode>,
+        /// The ids of those that are to wait for the frames of what is played, as far as they can.
+        #[serde(default)]
+        variable: BTreeSet<String>,
         /// Whether it is as before again after [`TRIAL`], unless this is asked for without a trial until
         /// then.
         #[serde(default)]
