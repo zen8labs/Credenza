@@ -55,6 +55,8 @@ pub struct Dirs {
     pub mpv_script: PathBuf,
     /// The file with what that is told about the videos.
     pub mpv_about: PathBuf,
+    /// The file with the photos that the photo-viewer is to show.
+    pub photo_list: PathBuf,
     /// Where mpv listens, unless there is no place for it.
     pub mpv_socket: Option<PathBuf>,
     /// The usual places for content that exist here.
@@ -112,6 +114,7 @@ impl Dirs {
             codecs: data.join("codecs"),
             mpv_script: data.join("hub.lua"),
             mpv_about: data.join("hub-videos.json"),
+            photo_list: data.join("hub-photos.json"),
             mpv_socket: socket(base.runtime_dir(), &data),
             default_roots: Roots {
                 pc_games: Vec::new(),
@@ -156,6 +159,7 @@ impl Dirs {
             codecs: scratch.join("codecs"),
             mpv_script: scratch.join("hub.lua"),
             mpv_about: scratch.join("hub-videos.json"),
+            photo_list: scratch.join("hub-photos.json"),
             mpv_socket: None,
             default_roots: Roots::default(),
             sample: Some(sample),

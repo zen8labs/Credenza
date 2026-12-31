@@ -172,7 +172,7 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
   *Đo trong máy ảo:* 31–34 ảnh 12 MP của màn hình đầu xong sau 0,8–1,1 s. Trong lưới 20.000 ảnh, nhận ảnh đến mất nhiều nhất 10 ms.
 - [x] **2.4 Theme `gallery`.** Ảnh lấp đầy ô vuông, không có chữ dưới từng ảnh, album có tên. Các theme cũ của người dùng vẫn chạy.
   *Đạt khi* theme hỏng thì về theme mặc định, và `credenza theme new --content photos` chạy được.
-- [ ] **2.5 Mở và quay về**, theo 4.4. Nhạc nền không ngắt.
+- [x] **2.5 Mở và quay về**, theo 4.4. Nhạc nền không ngắt.
   *Đạt khi* mở từ album, bộ sưu tập, tìm kiếm và yêu thích đều đi đúng thứ tự, và về đúng ảnh vừa xem.
 - [ ] **2.6 Cài đặt và dòng lệnh.** Thư mục ảnh, nhạc nền của tab, tên trong `config.rs`, `credenza play <ảnh>`, thư mục `Photos` cho Captures.
   *Đạt khi* dữ liệu của bản hiện tại mở được mà không mất gì.

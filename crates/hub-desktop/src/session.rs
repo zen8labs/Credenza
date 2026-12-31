@@ -674,6 +674,13 @@ impl Session {
         item
     }
 
+    /// Has focus go to the photo at `path`, which shows now. Returns which one it is.
+    pub fn follow_photo(&self, path: &Path) -> KeptItem {
+        let item = self.kept_at(ContentKind::Photo, path);
+        self.hub.borrow_mut().go_to(item.id);
+        item
+    }
+
     /// Does the same for comics of the library that were `read` while nobody told Hub.
     pub fn catch_up(&self, read: &[comic::Progress]) {
         for read in read {
@@ -1085,7 +1092,7 @@ impl Session {
                     .map(|system| self.plan_game((item, anew), system, &mappings))
                     .and_then(|plan| plan.map_err(|why| unplayable = Some(why)).ok()),
                 ItemDetails::Comic { .. } => Some(players.read((item, anew), by, &mappings)),
-                ItemDetails::Photo { .. } => None,
+                ItemDetails::Photo { .. } => Some(players.look_at(item, hub.state(), &mappings)),
                 ItemDetails::Music { .. } => {
                     let listening = players.listen(item, by, output, &mappings);
                     opening = Some(listening.opening);

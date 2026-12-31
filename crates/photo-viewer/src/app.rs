@@ -3,10 +3,14 @@
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use hub_input::{Assigned, Combo, Input, InputSource, Key, NavInput, Way};
+use hub_pipe::photo::{Asked, Said};
+use hub_pipe::{Heard, Pipe};
 use slint::{
     ComponentHandle, Model, ModelRc, RenderingState, SharedString, Timer, TimerMode, VecModel,
 };
@@ -47,6 +51,12 @@ pub struct App {
     /// Nothing if there are no photos.
     open: RefCell<Option<Open>>,
     input: RefCell<Input>,
+    /// To Hub, if that started the viewer, and until the end.
+    pipe: RefCell<Option<Pipe>>,
+    /// The photo that Hub was told of.
+    told: Cell<Option<usize>>,
+    /// Whether something of Hub is over the window, for which gamepads are.
+    aside: Arc<AtomicBool>,
     shown: Cell<Shown>,
     /// When the last frame was, while something moves.
     last_frame: Cell<Option<Instant>>,
@@ -61,12 +71,29 @@ pub struct App {
 
 /// Shows the photos that `options` name, until the user has enough.
 pub fn run(options: Options) -> Result<()> {
+    // Before anything else can write there.
+    let pipe = options.stdio.then(Pipe::open);
+    let mut pipe = pipe.transpose().context("speaking to Hub")?;
     let window = ViewerWindow::new().context("opening a window")?;
+    let aside = Arc::new(AtomicBool::new(false));
+    if let Some(pipe) = &mut pipe {
+        let told = aside.clone();
+        let hear = move |heard| match heard {
+            Heard::Quit => {
+                let _ = slint::quit_event_loop();
+            }
+            Heard::Asked(Asked::Aside { on }) => told.store(on, Ordering::Relaxed),
+        };
+        pipe.listen(hear).context("listening to Hub")?;
+    }
     let app = Rc::new_cyclic(|this| App {
         window,
         open: RefCell::default(),
         // Gamepads can take a while to open. The photos do not wait for that.
         input: RefCell::new(Input::scripted(None)),
+        pipe: RefCell::new(pipe),
+        told: Cell::default(),
+        aside,
         shown: Cell::default(),
         last_frame: Cell::default(),
         held_key: RefCell::default(),
@@ -84,7 +111,10 @@ pub fn run(options: Options) -> Result<()> {
     } else {
         window.set_fullscreen(true);
     }
-    app.open(&options.paths)?;
+    app.open(match &options.list {
+        Some(list) => files::read(list),
+        None => files::find(&options.paths),
+    })?;
     app.window.show().context("showing the window")?;
     if trial::is_on() {
         trial::play(app.clone());
@@ -94,7 +124,10 @@ pub fn run(options: Options) -> Result<()> {
     if !app.done.get() {
         slint::run_event_loop().context("running the event loop")?;
     }
-    app.window.hide().context("closing the window")
+    app.window.hide().context("closing the window")?;
+    // Waits until everything is said.
+    drop(app.pipe.take());
+    Ok(())
 }
 
 impl App {
@@ -173,15 +206,14 @@ impl App {
         });
     }
 
-    /// Finds the photos in `paths` and shows them, or says that there are none.
-    fn open(&self, paths: &[PathBuf]) -> Result<()> {
+    /// Shows the photos that were `found`, from one of them on, or says that there are none.
+    fn open(&self, found: Result<(Vec<PathBuf>, usize)>) -> Result<()> {
         let started = Instant::now();
-        let found = files::find(paths);
         let (paths, at) = found.unwrap_or_else(|error| {
             tracing::error!("{error:#}");
             Default::default()
         });
-        tracing::info!(photos = paths.len(), elapsed = ?started.elapsed(), "photos found");
+        tracing::info!(photos = paths.len(), "photos found");
         if paths.is_empty() {
             self.window.set_problem(texts::NOTHING.into());
             return Ok(());
@@ -211,7 +243,11 @@ impl App {
             app.input.replace(Input::open(None, assigned));
             app.devices.start(TimerMode::Repeated, FRAME, move || {
                 if let Some(app) = this.upgrade() {
-                    let any = app.input.borrow_mut().update(Instant::now());
+                    let any = {
+                        let mut input = app.input.borrow_mut();
+                        input.set_away(app.aside.load(Ordering::Relaxed));
+                        input.update(Instant::now())
+                    };
                     let gamepad = app.input.borrow().active() == Combo::Gamepad;
                     app.window.set_gamepad(gamepad);
                     let held = app.input.borrow().held().and_then(press::of);
@@ -380,6 +416,7 @@ impl App {
         let Some(open) = &mut *open else { return };
         open.viewer.set_screen(self.screen());
         open.pictures.want(&open.viewer);
+        self.tell(open);
         self.show_photo(open);
         self.show_menu(open);
         let goes_on = open.viewer.is_moving() || self.held().is_some();
@@ -387,6 +424,16 @@ impl App {
             self.last_frame.take();
         }
         self.window.set_moving(goes_on);
+    }
+
+    /// Tells Hub which photo shows, if that is another one.
+    fn tell(&self, open: &Open) {
+        let at = open.viewer.at();
+        if self.told.replace(Some(at)) != Some(at)
+            && let (Some(pipe), Some(path)) = (&*self.pipe.borrow(), open.paths.get(at))
+        {
+            pipe.say(&Said::Showing { path: path.clone() });
+        }
     }
 
     /// What is held that goes on for as long as it is.

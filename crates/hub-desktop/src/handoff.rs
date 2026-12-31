@@ -17,7 +17,7 @@ use hub_core::language::MessageTexts;
 use hub_core::{ContentKind, ItemId, KeptItem, Mode, MusicAction, Output, Reached};
 use hub_players::mpv::{NO_PICTURE, Viewing, Watched};
 use hub_players::music::{self, Ask, Listening, Music, Turn};
-use hub_players::{comic, compositor};
+use hub_players::{comic, compositor, photo};
 use hub_traits::{Ended, LaunchError, LaunchPlan, Report, Reporter, Running, Supervisor};
 
 use crate::frontend::Frontend;
@@ -421,7 +421,7 @@ impl Handoff {
                     }
                 }
             }
-            self.follow_comic(&mut playing, &lines);
+            self.follow_lines(&mut playing, &lines);
             self.end_session(&playing);
             self.finish_viewing();
         }
@@ -435,7 +435,9 @@ impl Handoff {
 
     /// Stores that what is `playing` has ended.
     fn end_session(&self, playing: &Playing) {
-        if let (Some(item), true) = (&playing.item, playing.runs) {
+        if let (Some(item), true) = (&playing.item, playing.runs)
+            && item.kind != ContentKind::Photo
+        {
             self.storage.store.end_session(item.id, now());
         }
     }
@@ -515,6 +517,28 @@ impl Handoff {
         }
     }
 
+    /// Takes in these `lines` that one of Hub's own programs said.
+    fn follow_lines(&self, playing: &mut Playing, lines: &[String]) {
+        match playing.item.as_ref().map(|item| item.kind) {
+            Some(ContentKind::Comic) => self.follow_comic(playing, lines),
+            Some(ContentKind::Photo) => self.follow_photo(playing, lines),
+            _ => {}
+        }
+    }
+
+    /// Has Hub be where the user is among the photos.
+    fn follow_photo(&self, playing: &mut Playing, lines: &[String]) {
+        let Some(path) = photo::showing(lines.iter().map(|line| &**line)) else {
+            return;
+        };
+        let item = self.session.follow_photo(&path);
+        if playing.shown != Some(item.id) {
+            playing.shown = Some(item.id);
+            self.session.set_playing(&item.title, Some(item.id));
+            playing.title = item.title;
+        }
+    }
+
     /// Keeps how far comics were read, as these `lines` of the comic-reader say, and says which
     /// one is on the screen now.
     fn follow_comic(&self, playing: &mut Playing, lines: &[String]) {
@@ -545,13 +569,16 @@ impl Handoff {
                 report => break report,
             }
         };
-        self.follow_comic(playing, &lines);
+        self.follow_lines(playing, &lines);
         let report = match report {
             Err(TryRecvError::Empty) => return,
             Ok(Report::Running { .. }) => {
                 tracing::info!("the player has the screen");
                 if let (Some(item), false) = (&playing.item, playing.runs) {
-                    self.storage.store.begin_session(item.clone(), now());
+                    // Which photos somebody looked at is for nobody to know.
+                    if item.kind != ContentKind::Photo {
+                        self.storage.store.begin_session(item.clone(), now());
+                    }
                     // The other players say themselves how far it came.
                     let was_counted = std::mem::replace(&mut playing.is_counted, true);
                     if item.kind == ContentKind::Game && !was_counted {

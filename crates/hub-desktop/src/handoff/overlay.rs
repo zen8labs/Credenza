@@ -13,10 +13,10 @@ use std::time::Duration;
 use hub_core::{ContentKind, Filter, Mode};
 use hub_display::window::front;
 use hub_display::window::overlay::{Choice, Overlay, Shown, Track};
-use hub_players::comic;
 use hub_players::compositor::Layer;
 use hub_players::music::Ask;
 use hub_players::output::play_on;
+use hub_players::{comic, photo};
 use hub_traits::{NavInput, Report, Running};
 use slint::PhysicalSize;
 
@@ -113,6 +113,11 @@ impl Handoff {
         match playing.item.as_ref().map(|item| item.kind) {
             Some(ContentKind::Comic) => {
                 if let Some(line) = comic::aside(on) {
+                    playing.running.say(line);
+                }
+            }
+            Some(ContentKind::Photo) => {
+                if let Some(line) = photo::aside(on) {
                     playing.running.say(line);
                 }
             }

@@ -12,6 +12,7 @@ use hub_players::emulator::Emulators;
 use hub_players::files;
 use hub_players::mpv::{self, Begin, VideoPlayer};
 use hub_players::music::{self, Listening, MusicPlayer, Track};
+use hub_players::photo::{self, PhotoViewer};
 use hub_players::retroarch::Install;
 use hub_traits::LaunchPlan;
 
@@ -27,6 +28,9 @@ pub struct Players {
     pub video: VideoPlayer,
     pub music: MusicPlayer,
     pub comics: ComicReader,
+    pub photos: PhotoViewer,
+    /// The file with those it is to show.
+    photo_list: PathBuf,
     /// Where what mpv lacks is.
     codecs: PathBuf,
     /// Knows the gamepads.
@@ -49,6 +53,8 @@ impl Players {
             video: VideoPlayer::new(dirs.mpv_script.clone(), dirs.mpv_about.clone(), socket),
             music: MusicPlayer::new(own_program(music::PROGRAM)),
             comics: ComicReader::new(own_program(comic::PROGRAM)),
+            photos: PhotoViewer::new(own_program(photo::PROGRAM)),
+            photo_list: dirs.photo_list.clone(),
             codecs: dirs.codecs.clone(),
             input,
         }
@@ -102,6 +108,19 @@ impl Players {
         let anew = anew || reached.is_some_and(|reached| reached.status() != Status::Begun);
         self.comics
             .launch_plan((comic, anew), settings, gamepad_mappings)
+    }
+
+    /// How to show `photo`, and those around it.
+    pub fn look_at(
+        &self,
+        photo: &LibraryItem,
+        state: &AppState,
+        gamepad_mappings: &[String],
+    ) -> LaunchPlan {
+        let (photos, start) = state.photos_around(photo.id);
+        let photos = photos.iter().map(|photo| photo.source.clone()).collect();
+        self.photos
+            .launch_plan((photos, start), &self.photo_list, gamepad_mappings)
     }
 
     /// How to play `track`, and those around it, as is `chosen` for each, on the device

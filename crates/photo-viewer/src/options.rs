@@ -11,19 +11,23 @@ Usage: photo-viewer [options] <file or folder>...
 
 A folder stands for all photos in it. A single file is shown with those beside it.
 
+  --list <file>                        the photos that are listed in this file instead
   --windowed                           in a window rather than the whole screen
+  --stdio                              speak to Hub over the standard input and output
   --gamepad-mapping <mapping>          where the buttons of a gamepad are, as SDL writes it;
                                        can be given several times
 
 With thumbnails, it makes small pictures of the photos that are asked for over the standard
-input, as crates/hub-pipe/README.md says";
+input. crates/hub-pipe/README.md says how, and what is in a list";
 
 /// What the viewer was started with.
 #[derive(PartialEq, Debug)]
 pub struct Options {
-    /// At least one.
+    /// At least one, unless there is a list.
     pub paths: Vec<PathBuf>,
+    pub list: Option<PathBuf>,
     pub windowed: bool,
+    pub stdio: bool,
     pub gamepad_mappings: Vec<String>,
 }
 
@@ -32,17 +36,22 @@ impl Options {
         let mut arguments = arguments.into_iter();
         let mut options = Self {
             paths: Vec::new(),
+            list: None,
             windowed: false,
+            stdio: false,
             gamepad_mappings: Vec::new(),
         };
         while let Some(argument) = arguments.next() {
+            let mut value = |name: &str| {
+                let value = arguments.next();
+                value.with_context(|| format!("{name} needs a value\n\n{USAGE}"))
+            };
             match argument.to_str() {
                 Some("--windowed") => options.windowed = true,
-                Some("--gamepad-mapping") => {
-                    let value = arguments.next();
-                    let value = value
-                        .with_context(|| format!("--gamepad-mapping needs a value\n\n{USAGE}"))?;
-                    let mapping = value.into_string();
+                Some("--stdio") => options.stdio = true,
+                Some(name @ "--list") => options.list = Some(value(name)?.into()),
+                Some(name @ "--gamepad-mapping") => {
+                    let mapping = value(name)?.into_string();
                     let mapping = mapping.map_err(|text| anyhow!("{text:?} is not text"))?;
                     options.gamepad_mappings.push(mapping);
                 }
@@ -52,7 +61,10 @@ impl Options {
                 _ => options.paths.push(argument.into()),
             }
         }
-        ensure!(!options.paths.is_empty(), "{USAGE}");
+        ensure!(
+            options.paths.is_empty() == options.list.is_some(),
+            "{USAGE}"
+        );
         Ok(options)
     }
 }
@@ -76,10 +88,15 @@ mod tests {
         ]);
         let expected = Options {
             paths: vec!["a b".into(), "c.jpg".into()],
+            list: None,
             windowed: true,
+            stdio: false,
             gamepad_mappings: vec!["0300,Pad,a:b0".into()],
         };
         assert_eq!(options.unwrap(), expected);
+        let options = parse(&["--stdio", "--list", "photos.json"]).unwrap();
+        assert!(options.stdio && options.paths.is_empty());
+        assert_eq!(options.list.unwrap(), PathBuf::from("photos.json"));
     }
 
     #[test]
@@ -87,6 +104,7 @@ mod tests {
         for (arguments, says) in [
             (&[][..], "Usage"),
             (&["a", "--gamepad-mapping"], "needs a value"),
+            (&["a", "--list", "b"], "Usage"),
             (&["a", "--loud"], "unknown option --loud"),
         ] {
             let error = parse(arguments).unwrap_err().to_string();

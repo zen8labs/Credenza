@@ -22,6 +22,8 @@ slint = { version = "~1.19", features = ["renderer-software"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 # When a photo was taken, and with what.
 kamadak-exif = "0.6"
+# The list of photos that Hub writes.
+serde_json = "1"
 # Colors by the profile in a photo: phones have others than screens. `image` has it as well.
 moxcms = "0.8"
 

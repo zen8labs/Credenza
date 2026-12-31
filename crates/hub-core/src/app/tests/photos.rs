@@ -131,3 +131,38 @@ fn photos_move_to_where_they_belong_once_that_is_known() {
     // Whoever looks at them stays with the one they are at.
     assert_eq!(focused_title(&app), "IMG_2");
 }
+
+#[test]
+fn a_photo_opens_with_those_around_it_and_focus_goes_along() {
+    let mut app = photos();
+    let id = |app: &AppState, name: &str| {
+        let mut items = app.library().items().iter();
+        items.find(|item| item.title == name).unwrap().id
+    };
+    let around = |app: &AppState, name: &str| {
+        let (photos, place) = app.photos_around(id(app, name));
+        let names: Vec<_> = photos.iter().map(|photo| &*photo.title).collect();
+        (names.join(" "), place)
+    };
+    // From nowhere: its album, from the first on, or all.
+    assert_eq!(around(&app, "IMG_2"), ("IMG_1 IMG_2 IMG_3".into(), 1));
+    let all = "IMG_3 IMG_2 IMG_1 DSC1 DSC2 scan";
+    assert_eq!(around(&app, "scan"), (all.into(), 5));
+
+    press(&mut app, &[PrevTab, PrevTab, Confirm]);
+    let photo = id(&app, "IMG_3");
+    assert_eq!(press(&mut app, &[Confirm]), Some(Effect::Activate(photo)));
+    assert_eq!(around(&app, "IMG_2"), (all.into(), 1));
+    app.go_to(id(&app, "DSC1"));
+    assert_eq!(focused_title(&app), "DSC1");
+
+    // What was searched for, in its order.
+    app.handle_input(NavInput::Search);
+    app.edit_text("2024-06");
+    assert_eq!(around(&app, "IMG_1"), ("IMG_2 IMG_1".into(), 1));
+    app.go_to(id(&app, "IMG_1"));
+    assert_eq!(focused_title(&app), "IMG_1");
+    // One that is not there leaves focus where it is.
+    app.go_to(id(&app, "DSC2"));
+    assert_eq!(focused_title(&app), "IMG_1");
+}

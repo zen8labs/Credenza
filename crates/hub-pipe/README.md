@@ -69,6 +69,20 @@ is `off`, `track` or `album`.
 The `track` of a `status` is not there if nothing plays. It has `title`, `artist`, `plays`, `cover`, `length` and
 `position`, the last two in milliseconds. The position is not said again while the track just goes on.
 
+### photo-viewer
+
+| From | Method | Params | |
+|---|---|---|---|
+| Hub | `aside` | `on` | As for the comic-reader |
+| Program | `showing` | `path` | Another photo shows |
+
+Which photos there are is in the file after `--list`, as `photos`, their absolute paths in order, and `start`, the
+place of the one to begin with, counted from 0:
+
+```json
+{"photos":["/photos/1.jpg","/photos/2.jpg"],"start":1}
+```
+
 ### photo-viewer thumbnails
 
 | From | Method | Params | |
@@ -133,5 +147,6 @@ described in `crates/hub-desktop/src/surround.rs`, as both sides are always of t
 comic-reader --stdio "Akira 1.cbz"        # type {"jsonrpc":"2.0","method":"quit"} to end it
 comic-reader positions                    # the same messages about all comics, and nothing else
 music-player devices                      # a message about what it can play on, and nothing else
+photo-viewer --stdio 1.jpg                # says which photo shows
 photo-viewer thumbnails                   # waits for want
 ```

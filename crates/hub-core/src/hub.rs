@@ -150,6 +150,12 @@ where
         self.renderer.present(&self.state.view());
     }
 
+    /// Has focus go along with what is shown in an external player; see [`AppState::go_to`].
+    pub fn go_to(&mut self, id: ItemId) {
+        self.state.go_to(id);
+        self.renderer.present(&self.state.view());
+    }
+
     /// Says that no external player has the screen any more.
     pub fn end_playing(&mut self) {
         self.state.end_playing();

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use hub_picture::compare_names;
-use hub_pipe::photo::EXTENSIONS;
+use hub_pipe::photo::{EXTENSIONS, List};
 
 /// The photos that `paths` name, and the one to begin with. A folder stands for all in it and in
 /// its folders. A single file is shown with those beside it.
@@ -31,6 +31,15 @@ pub fn find(paths: &[PathBuf]) -> Result<(Vec<PathBuf>, usize)> {
         }
     }
     Ok((photos, 0))
+}
+
+/// Those in the file `list` that Hub wrote, and the one to begin with.
+pub fn read(list: &Path) -> Result<(Vec<PathBuf>, usize)> {
+    let text = std::fs::read(list).with_context(|| format!("cannot open {}", list.display()))?;
+    let List { photos, start } =
+        serde_json::from_slice(&text).context("it is no list of photos")?;
+    let start = start.min(photos.len().saturating_sub(1));
+    Ok((photos, start))
 }
 
 /// The photos of one folder.

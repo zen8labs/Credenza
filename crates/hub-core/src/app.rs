@@ -695,6 +695,53 @@ impl AppState {
         (tracks, place.unwrap_or(0))
     }
 
+    /// What to show when the user opens the photo `id`, and its place there: the photos of the
+    /// list it is in, as they are on the screen, whatever that is. If it is in none, its album, or
+    /// else all.
+    pub fn photos_around(&self, id: ItemId) -> (Vec<&LibraryItem>, usize) {
+        let cards = self.listed().iter();
+        let ids = cards.filter_map(|card| match card {
+            Card::Item(id) => Some(*id),
+            Card::Collection(_) => None,
+        });
+        let mut photos: Vec<_> = ids.filter_map(|id| self.library.get(id)).collect();
+        if !photos.iter().any(|photo| photo.id == id) {
+            let album = self.library.get(id).map(Group::of);
+            let mut album = album.into_iter().flatten();
+            let album = album.find(|group| group.kind_of_group() == GroupKind::Photos);
+            let query = album.map_or_else(|| Query::kind(Some(ContentKind::Photo)), Query::group);
+            photos = query.run(&self.library);
+        }
+        photos.retain(|item| item.kind() == ContentKind::Photo);
+        let place = photos.iter().position(|item| item.id == id);
+        (photos, place.unwrap_or(0))
+    }
+
+    /// The cards of the list or the shelf that has focus.
+    fn listed(&self) -> &[Card] {
+        match &self.open {
+            Some(open) => &open.cards,
+            None if self.on_shelves() => {
+                let shelf = self.shelves.get(self.shelf);
+                shelf.map_or(&[], |shelf| &shelf.cards)
+            }
+            None => &[],
+        }
+    }
+
+    /// Gives focus to the item `id` where that is in the list that is open or on the same shelf:
+    /// the user went on to it in its player.
+    pub fn go_to(&mut self, id: ItemId) {
+        let is_it = |card: &Card| matches!(card, Card::Item(other) if *other == id);
+        let Some(place) = self.listed().iter().position(is_it) else {
+            return;
+        };
+        match &mut self.open {
+            Some(open) => open.focused = place,
+            None => self.shelves[self.shelf].focused = place,
+        }
+    }
+
     /// The tracks that `target` stands for, in the order they are played.
     pub fn tracks_of(&self, target: &Target) -> Vec<&LibraryItem> {
         let mut tracks = match target {
