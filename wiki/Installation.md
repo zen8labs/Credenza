@@ -13,6 +13,22 @@ There are two ways to run Credenza:
 - About 700 MB of downloads on the first start, for the emulators, their free BIOS files and the browser.
 - A gamepad is recommended. Everything also works with a keyboard and mouse.
 
+### Hardware
+
+For games up to the PlayStation 1 and videos up to Full HD:
+
+| | Minimum | Comfortable |
+|---|---|---|
+| **Processor** | 4 cores like the Intel Celeron J4125 (about 1,100 points for a single thread in PassMark) | Intel N100 or better |
+| **Graphics** | Integrated, with OpenGL 3.3 and decoding of H.264 | Also decodes 10-bit HEVC and AV1 |
+| **Memory** | 4 GB | 8 GB |
+| **Drive** | 16 GB, plus your games and videos | SSD |
+
+The minimum is an estimate: it was measured on a faster PC at 1080p and converted, not tried on such a processor.
+
+- Turn on **Settings › Video › Hardware decoding** on a slow PC. It is off by default, and the processor then does all the work.
+- Nintendo 64, Saturn, 3DO, Jaguar and newer consoles, and PC games, are not covered by this table and can need more.
+
 ## Flatpak
 
 ### Canary

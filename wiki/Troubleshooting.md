@@ -41,6 +41,7 @@ Items are known by their path, so a moved or renamed file is a new item. Move it
 1. Set **3D resolution** to 1×.
 2. Turn off **Run-ahead** and **Rewind**, and set **Filter** to *Off*.
 3. Check that your graphics driver supports Vulkan, for example with `vulkaninfo --summary`.
+4. Compare your PC with the [hardware Credenza needs](Installation#hardware).
 
 ### A game crashes right after starting
 
