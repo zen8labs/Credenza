@@ -2,7 +2,7 @@
 
 > Viết bằng tiếng Việt như các kế hoạch trước. Mã, chú thích, commit và tài liệu khác vẫn bằng tiếng Anh.
 
-**Trạng thái (2026-12-31):** hướng đi và mọi quyết định ở mục 2 đã được duyệt. Plan đang chờ review, chưa viết mã.
+**Trạng thái (2026-12-31):** đang làm. Giai đoạn 0 xong, thiết kế đứng vững, mục 3 và 4 đã sửa theo số đo.
 
 ## 1. Mục tiêu
 
@@ -33,7 +33,24 @@ Photo ngang hàng với game, video, nhạc và truyện: cùng cách duyệt, y
 | Thu nhỏ một ảnh 12 MP (ImageMagick, một nhân) | 0,16–0,35 s | Ảnh đang hiện làm trước, còn lại làm khi rảnh |
 | Một ảnh thu nhỏ, cạnh dài 640 px | 65 KB (ảnh nhiễu nhân tạo) | 20.000 ảnh khoảng 1,3 GB |
 
-Số đo thứ ba và thứ tư dùng các tệp có sẵn trên ổ, không phải ảnh thật. **Chưa đo:** ổ HDD, ổ mạng, máy yếu (J4125), ảnh thật từ điện thoại.
+Đo thêm ở giai đoạn 0:
+
+| Việc | Kết quả | Thiết kế |
+|---|---|---|
+| Biên dịch cửa sổ với bốn, rồi năm theme (máy này) | 254 ms, rồi 292–295 ms | Mỗi theme khoảng 40 ms; không cần biên dịch sau |
+| Mở Hub đến cửa sổ chính, thư viện nhỏ (máy ảo) | 690–725 ms | Theme thứ năm thêm khoảng 6%. Đo lại với bản thật ở cuối giai đoạn 2 |
+| Nhận ảnh thu nhỏ trong lưới 20.000 thẻ, dò mọi thẻ | 8–12 ms cho 4 ảnh | **Chỉ dò những hàng lưới vừa hỏi**, xem 4.3 |
+| Như trên, chỉ dò hàng vừa hỏi | dưới 1 ms, một lần 10 ms | Không phải chia *Tất cả ảnh* theo năm |
+| Quét 20.000 truyện nằm trong một thư mục | 19,7 s | `named()` dò cả thư mục cho mỗi tệp. `photos.rs` **không** được làm vậy |
+| Giải mã HEIC 12 MP của iPhone 7 và 15 Pro trong Flatpak | 102 và 157 ms | `libheif` 1.23.1 của runtime và `libde265` của `codecs-extra` dùng được, không phải đóng gói thêm |
+| Hướng xoay của hai ảnh đó | Một ảnh ghi trong tệp (`irot`), một ảnh chỉ ghi trong EXIF và hiện nằm ngang | Tệp HEIF không có `irot`/`imir` thì phải xoay theo EXIF; có thì bỏ qua EXIF |
+| Màu của hai ảnh đó | Display P3 | Phải đổi màu theo hồ sơ ICC. JPEG của iPhone cũng có thể như vậy, nên làm từ 1.2 |
+| HEVC khi không có `codecs-extra` | Không có bộ giải mã, `libheif` báo lỗi | Hỏi `libheif` lúc chạy, không đoán theo nơi cài |
+
+Máy ảo không có card đồ hoạ nên bộ xử lý phải vẽ: ở đó có khung hình tới 60–150 ms, kể cả khi mọi ảnh thu nhỏ đã có sẵn. Vì vậy
+số đo trên là phần việc do ảnh đến gây ra, không phải tốc độ khung hình trên máy thật.
+
+Trong bảng đầu, số đo thứ ba và thứ tư dùng các tệp có sẵn trên ổ, không phải ảnh thật. **Chưa đo:** ổ HDD, ổ mạng, máy yếu (J4125), ảnh thật từ điện thoại.
 
 ## 4. Thiết kế
 
@@ -64,7 +81,7 @@ Bìa truyện hiện nay được báo qua `Session::add_covers`, mỗi 0,5 giâ
 
 1. Mỗi ảnh biết ngay tệp thu nhỏ của mình nằm ở đâu (`artwork/photos/<id>-<ngày sửa>.jpg`), dù tệp chưa có.
 2. Khi giao diện cần mà tệp chưa có, `ImageStore` ghi là *đang chờ*, không phải *hỏng*, và Hub hỏi `photo-viewer thumbnails`.
-3. Làm xong tệp nào thì chỉ thẻ đó vẽ lại. Thư viện không đổi.
+3. Làm xong tệp nào thì chỉ thẻ đó vẽ lại, và chỉ tìm nó trong những hàng lưới vừa hỏi. Thư viện không đổi.
 4. Lúc rảnh, phần còn lại được làm bằng một luồng. Dừng hẳn khi có game hoặc video.
 
 Ảnh thu nhỏ đã xoay đúng chiều. Tệp của ảnh đã đổi hoặc đã mất thì xoá, trừ khi cả thư mục gốc không có mặt (ổ chưa cắm).
@@ -112,13 +129,13 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 
 **Mục tiêu:** biết chắc thiết kế đứng vững trước khi viết phần lớn mã. Mã ở đây bỏ đi, trừ 0.1.
 
-- [ ] **0.1 Ảnh mẫu.** `scripts/sample-library.py photos`: ảnh tự do, đủ tám hướng xoay EXIF, có và không có ngày, panorama, ảnh 48 MP, tệp hỏng, tên tiếng Việt, hai album trùng tên. Thêm một chế độ sinh 20.000 ảnh nhỏ.
+- [x] **0.1 Ảnh mẫu.** `scripts/sample-library.py photos`: ảnh tự do, đủ tám hướng xoay EXIF, có và không có ngày, panorama, ảnh 48 MP, tệp hỏng, tên tiếng Việt, hai album trùng tên. Thêm một chế độ sinh 20.000 ảnh nhỏ.
   *Đạt khi* chạy lại cho cùng kết quả.
-- [ ] **0.2 Theme thứ năm.** Đo thời gian mở Hub khi biên dịch năm theme thay vì bốn.
+- [x] **0.2 Theme thứ năm.** Đo thời gian mở Hub khi biên dịch năm theme thay vì bốn.
   *Đạt khi* chậm thêm không quá 15%. Nếu quá, tìm cách biên dịch tab Photos sau khi Home đã hiện.
-- [ ] **0.3 Lưới 20.000 thẻ.** Cuộn nhanh, nhảy tháng, với ảnh thu nhỏ đến dần theo 4.3.
+- [x] **0.3 Lưới 20.000 thẻ.** Cuộn nhanh, nhảy tháng, với ảnh thu nhỏ đến dần theo 4.3.
   *Đạt khi* không có khung hình nào quá 33 ms do ảnh đến. Nếu không, chia *Tất cả ảnh* theo năm.
-- [ ] **0.4 HEIC trong Flatpak.** Giải mã một ảnh iPhone thật bằng `libheif` của runtime 26.08 và plugin trong `codecs-extra`.
+- [x] **0.4 HEIC trong Flatpak.** Giải mã một ảnh iPhone thật bằng `libheif` của runtime 26.08 và plugin trong `codecs-extra`.
   *Đạt khi* có ảnh đúng, hoặc biết chính xác thiếu gì.
 
 **Xong khi** mục 3 và 4 của kế hoạch này được sửa theo số đo thật.
@@ -129,8 +146,8 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 
 - [ ] **1.1 Tách `hub-picture`** từ `comic-reader`: `scale`, cắt dải, `Glide`.
   *Đạt khi* mọi test của `comic-reader` vẫn qua và ảnh chụp màn hình trước, sau giống nhau.
-- [ ] **1.2 Mở và giải mã.** JPEG, PNG, WebP; xoay theo EXIF; làm sẵn ảnh kế và ảnh trước trên luồng riêng; giới hạn bộ nhớ.
-  *Đạt khi* tám hướng xoay đều đúng; ảnh đã làm sẵn hiện ngay ở khung hình kế tiếp; ảnh 12 MP chưa làm sẵn hiện dưới 300 ms; ảnh 48 MP không làm chương trình vượt 700 MB RAM.
+- [ ] **1.2 Mở và giải mã.** JPEG, PNG, WebP; xoay theo EXIF; đổi màu theo hồ sơ ICC; làm sẵn ảnh kế và ảnh trước trên luồng riêng; giới hạn bộ nhớ.
+  *Đạt khi* tám hướng xoay đều đúng; ảnh Display P3 ra đúng màu; ảnh đã làm sẵn hiện ngay ở khung hình kế tiếp; ảnh 12 MP chưa làm sẵn hiện dưới 300 ms; ảnh 48 MP không làm chương trình vượt 700 MB RAM.
 - [ ] **1.3 Xem.** Chuyển ảnh, phóng và di chuyển mượt, chuột và bàn phím, tệp hỏng thì báo rồi đi tiếp được.
   *Đạt khi* bảng nút ở 4.5 chạy đúng, trừ A và X.
 - [ ] **1.4 Menu và thông tin.** Ngày, máy, ống kính, tốc độ, khẩu độ, ISO, kích thước; xoay tạm khi xem.
@@ -174,7 +191,7 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
   *Đạt khi* từ Home đến lúc ảnh chạy kèm nhạc không quá năm lần bấm.
 - [ ] **3.3 Yêu thích khi đang xem**, hai chiều với Hub.
   *Đạt khi* bấm X rồi về Hub thì ảnh đã có trong *Favorites*, và khởi động lại vẫn còn.
-- [ ] **3.4 HEIC và AVIF** bằng `libheif` (`libheif-rs`), theo kết quả 0.4. Nơi không giải mã được HEVC thì không liệt kê ảnh đó, và cài đặt nói một dòng.
+- [ ] **3.4 HEIC và AVIF** bằng `libheif` (`libheif-rs`), theo kết quả 0.4: xoay theo tệp, rồi mới theo EXIF. Nơi không giải mã được HEVC thì không liệt kê ảnh đó, và cài đặt nói một dòng.
   *Đạt khi* ảnh iPhone hiện đúng màu, đúng chiều trong Flatpak. Bản image chờ quyết định về H.265 của bạn.
 - [ ] **3.5 Trang trí và overlay.** Ảnh trong một khung, màu xung quanh lấy từ ảnh.
   *Đạt khi* đổi chế độ khi đang chiếu mà không mất vị trí.
