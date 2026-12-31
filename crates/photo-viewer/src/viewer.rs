@@ -50,6 +50,10 @@ pub struct Viewer {
     turned: HashMap<usize, u8>,
     /// Those that the user likes, if anybody keeps that.
     favorites: Option<HashSet<usize>>,
+    /// Those that are videos, of which only a picture shows here.
+    clips: HashSet<usize>,
+    /// Whether the user wants the one that shows played.
+    wants_clip: bool,
     screen: (f32, f32),
     /// How far the left and top of the photo are out of view.
     offset: (f32, f32),
@@ -74,6 +78,8 @@ impl Viewer {
             facts: HashMap::new(),
             turned: HashMap::new(),
             favorites: None,
+            clips: HashSet::new(),
+            wants_clip: false,
             screen,
             offset: (0.0, 0.0),
             glide: Default::default(),
@@ -121,6 +127,33 @@ impl Viewer {
     /// Whether the photo that shows is one, if anybody knows.
     pub fn is_favorite(&self) -> Option<bool> {
         Some(self.favorites.as_ref()?.contains(&self.slides.at))
+    }
+
+    /// Takes in which photos are videos.
+    pub fn set_clips(&mut self, clips: HashSet<usize>) {
+        self.clips = clips;
+    }
+
+    pub fn is_clip(&self, photo: usize) -> bool {
+        self.clips.contains(&photo)
+    }
+
+    /// Whether the video that shows is to be played now: the user wants it, or a slideshow came to
+    /// it, which has its photos in this order then.
+    pub fn clip_to_play(&self) -> Option<Option<Vec<usize>>> {
+        if !self.is_clip(self.slides.at) {
+            return None;
+        }
+        if self.wants_clip {
+            return Some(None);
+        }
+        let is_there = self.is_running() && self.slides.before.is_none() && self.menu.is_none();
+        is_there.then(|| Some(self.slides.order().to_vec()))
+    }
+
+    /// Goes on with a slideshow after the video that shows, which was played.
+    pub fn go_on(&mut self, order: Vec<usize>) {
+        self.slides.go_on(order);
     }
 
     fn toggle_favorite(&mut self) {
@@ -298,6 +331,8 @@ impl Viewer {
             Press::Left | Press::Previous => self.show_beside(false),
             Press::Right | Press::Next => self.show_beside(true),
             Press::JumpBack | Press::JumpAhead | Press::First | Press::Last => self.jump(press),
+            // There is only a small picture of it.
+            Press::ZoomIn if self.is_clip(self.slides.at) => {}
             Press::ZoomIn => {
                 self.slides.stop();
                 // From the size it has just now.
@@ -315,6 +350,7 @@ impl Viewer {
             Press::Menu => self.menu = Some(0),
             Press::Favorite => self.toggle_favorite(),
             Press::Confirm if self.is_running() => self.slides.stop(),
+            Press::Confirm if self.is_clip(self.slides.at) => self.wants_clip = true,
             Press::Confirm => self.start(),
             Press::Up | Press::Down | Press::Pick(_) | Press::Step { .. } => {}
         }
@@ -476,6 +512,7 @@ impl Viewer {
             Press::Down => self.shift(0.0, way),
             Press::Left => self.shift(-way, 0.0),
             Press::Right => self.shift(way, 0.0),
+            Press::ZoomIn if self.is_clip(self.slides.at) => {}
             Press::ZoomIn => self.zoom_to(self.zoom * (HOLD_ZOOMS * time).exp()),
             Press::ZoomOut => self.zoom_to(self.zoom * (-HOLD_ZOOMS * time).exp()),
             _ => {}
@@ -863,6 +900,30 @@ mod tests {
         assert!(!viewer.is_running());
         viewer.play(1.0, false);
         assert_eq!(placed(&viewer), (200.0, 0.0, 800.0, 600.0));
+    }
+
+    #[test]
+    fn a_video_is_played_by_somebody_else() {
+        let mut viewer = viewer(3);
+        viewer.set_clips(HashSet::from([1]));
+        viewer.press(Press::Next);
+        assert_eq!(viewer.clip_to_play(), None, "only once it is wanted");
+        viewer.press(Press::ZoomIn);
+        assert!(!viewer.is_zoomed());
+        viewer.press(Press::Confirm);
+        assert_eq!(viewer.clip_to_play(), Some(None));
+        assert!(!viewer.is_running());
+
+        let mut viewer = self::viewer(3);
+        viewer.set_clips(HashSet::from([1]));
+        viewer.start();
+        assert_eq!(viewer.clip_to_play(), None);
+        viewer.go_ahead();
+        assert_eq!(viewer.clip_to_play(), None, "it fades in first");
+        viewer.play(9.0, false);
+        assert_eq!(viewer.clip_to_play(), Some(Some(Vec::new())));
+        viewer.go_on(Vec::new());
+        assert_eq!((viewer.at(), viewer.is_running()), (2, true));
     }
 
     #[test]

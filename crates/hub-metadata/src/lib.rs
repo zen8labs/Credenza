@@ -548,6 +548,7 @@ mod tests {
         let photo = ItemDetails::Photo {
             album: Some("Firefly".into()),
             taken: None,
+            is_clip: false,
         };
         let photo = LibraryItem::new("Firefly", "/p/Firefly/1.jpg", Some(2002), photo);
         let library = Library::from_items(vec![photo]);

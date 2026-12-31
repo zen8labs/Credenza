@@ -491,6 +491,10 @@ fn card(store: &ImageStore, shelf: usize, index: usize, entry: Option<&ViewEntry
             "favorite",
             Value::Bool(entry.is_some_and(|entry| entry.favorite)),
         ),
+        (
+            "clip",
+            Value::Bool(entry.is_some_and(|entry| entry.is_clip)),
+        ),
         ("blank", Value::Bool(entry.is_none())),
     ])
 }

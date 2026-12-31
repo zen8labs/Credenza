@@ -25,6 +25,7 @@ use hub_installer::{Change, Codec, End, Installer, Outcome};
 use hub_netmgr::News;
 use hub_players::compositor::Said;
 use hub_players::emulator::Emulators;
+use hub_players::mpv;
 use hub_players::photo::{self, PhotoViewer};
 use hub_store::Settings;
 use hub_traits::{LaunchPlan, Supervisor};
@@ -133,10 +134,12 @@ impl Frontend {
     ) -> Rc<Self> {
         let lookups = Lookups::new(session.clone(), storage.clone(), dirs.artwork.clone());
         let covers = dirs.comic_covers.clone();
+        let viewer = PhotoViewer::new(own_program(photo::PROGRAM));
         let thumbnails = Thumbnails::new(
             appearance.artwork().clone(),
             supervisor.clone(),
-            PhotoViewer::new(own_program(photo::PROGRAM)),
+            // It has mpv take those of videos.
+            mpv::with_codec(viewer.thumbnails_plan(), &dirs.codecs),
             dirs.thumbnails.clone(),
         );
         let made = (supervisor, thumbnails.clone());

@@ -77,6 +77,10 @@ pub struct Session {
     handoffs: Cell<u32>,
     /// What went wrong with what was played last, if anything did.
     failure: RefCell<Option<String>>,
+    /// The photos that were shown last.
+    looked_at: RefCell<Vec<ItemId>>,
+    /// The videos among them that could not be played.
+    broken_clips: RefCell<HashSet<ItemId>>,
 }
 
 impl Session {
@@ -108,6 +112,8 @@ impl Session {
             photos_not_shown: Cell::default(),
             handoffs: Cell::default(),
             failure: RefCell::default(),
+            looked_at: RefCell::default(),
+            broken_clips: RefCell::default(),
         }
     }
 
@@ -641,6 +647,56 @@ impl Session {
         }
     }
 
+    /// How to show these `photos` in this way, which are shown again after a video among them.
+    fn look_at(&self, photos: (Vec<&LibraryItem>, usize), way: photo::Way) -> LaunchPlan {
+        let ids = photos.0.iter().map(|photo| photo.id).collect();
+        self.looked_at.replace(ids);
+        let players = &self.players;
+        let mappings = players.gamepad_mappings(ContentKind::Photo, self.gamepads());
+        players.look_at(photos, &self.broken_clips.borrow(), way, &mappings)
+    }
+
+    /// How to show the photos again that were shown last, from the video at `path` on, which may be
+    /// broken. A slideshow goes on after that if `order` says how.
+    pub fn look_again(
+        &self,
+        (path, is_broken): (&Path, bool),
+        order: Option<Vec<usize>>,
+    ) -> Option<(KeptItem, LaunchPlan)> {
+        let hub = self.hub.borrow();
+        let library = hub.state().library();
+        let ids = self.looked_at.borrow().clone();
+        let photos: Vec<_> = ids.iter().filter_map(|id| library.get(*id)).collect();
+        let start = photos.iter().position(|photo| photo.source == path)?;
+        let item = photos[start].kept();
+        if is_broken {
+            self.broken_clips.borrow_mut().insert(item.id);
+        }
+        let way = photo::Way {
+            slideshow: false,
+            after: order,
+            mode: self.mode_of_photos(),
+        };
+        Some((item, self.look_at((photos, start), way)))
+    }
+
+    /// How to play the video at `path` from among photos.
+    pub fn play_clip(&self, path: &Path) -> (KeptItem, LaunchPlan) {
+        let item = self.kept_at(ContentKind::Photo, path);
+        let plan = self.watch_short(&item.title, path);
+        (item, plan)
+    }
+
+    fn watch_short(&self, title: &str, path: &Path) -> LaunchPlan {
+        let gamepads = self.gamepads();
+        let mappings = self.players.gamepad_mappings(ContentKind::Video, gamepads);
+        let chosen = self.storage.players.borrow();
+        let texts = self.storage.texts();
+        let short = (title, path);
+        let plan = self.players.watch_short(short, &chosen, texts, mappings);
+        play_on(plan, system_sound::told(&self.storage).as_ref())
+    }
+
     /// Has photos shown one after the other.
     fn show_slides(&self, slides: &Slides, handler: &dyn Fn(PlayerRequest)) {
         self.failure.replace(None);
@@ -651,11 +707,16 @@ impl Session {
             return;
         };
         tracing::info!(photos = photos.len(), "slideshow");
-        let players = &self.players;
-        let mappings = players.gamepad_mappings(ContentKind::Photo, self.gamepads());
-        let plan = players.look_at((photos, start), (true, self.mode_of_photos()), &mappings);
+        self.broken_clips.take();
+        let way = photo::Way {
+            slideshow: true,
+            after: None,
+            mode: self.mode_of_photos(),
+        };
+        let plan = self.look_at((photos, start), way);
         handler(PlayerRequest::Start {
             item,
+            player: ContentKind::Photo,
             plan,
             frame: None,
         });
@@ -1001,16 +1062,10 @@ impl Session {
     /// Has a video of the screen played.
     fn watch(&self, video: &Capture) {
         self.set_notice("");
-        let gamepads = self.gamepads();
-        let mappings = self.players.gamepad_mappings(ContentKind::Video, gamepads);
         if let Some(handler) = self.on_player.get() {
-            let chosen = self.storage.players.borrow();
-            let texts = self.storage.texts();
-            let plan = self.players.watch_capture(video, &chosen, texts, mappings);
-            let output = system_sound::told(&self.storage);
             handler(PlayerRequest::Open {
                 name: video.title.clone(),
-                plan: play_on(plan, output.as_ref()),
+                plan: self.watch_short(&video.title, &video.path),
                 frame: Some(Frame::whole()),
             });
         }
@@ -1141,9 +1196,16 @@ impl Session {
                     .map(|system| self.plan_game((item, anew), system, &mappings))
                     .and_then(|plan| plan.map_err(|why| unplayable = Some(why)).ok()),
                 ItemDetails::Comic { .. } => Some(players.read((item, anew), by, &mappings)),
+                ItemDetails::Photo { is_clip: true, .. } => {
+                    Some(self.watch_short(&item.title, &item.source))
+                }
                 ItemDetails::Photo { .. } => {
-                    let photos = hub.state().photos_around(id);
-                    Some(players.look_at(photos, (false, self.mode_of_photos()), &mappings))
+                    self.broken_clips.take();
+                    let way = photo::Way {
+                        mode: self.mode_of_photos(),
+                        ..photo::Way::default()
+                    };
+                    Some(self.look_at(hub.state().photos_around(id), way))
                 }
                 ItemDetails::Music { .. } => {
                     let listening = players.listen(item, by, output, &mappings);
@@ -1182,7 +1244,10 @@ impl Session {
             }
             return;
         }
-        let frame = self.frame_of(item, hub.state());
+        let (player, frame) = match item.is_clip() {
+            true => (ContentKind::Video, Some(Frame::whole())),
+            false => (item.kind(), self.frame_of(item, hub.state())),
+        };
         tracing::info!(
             title = item.title,
             program = %plan.program().display(),
@@ -1198,7 +1263,12 @@ impl Session {
                     item,
                     listening: Listening { plan, opening },
                 },
-                None => PlayerRequest::Start { item, plan, frame },
+                None => PlayerRequest::Start {
+                    item,
+                    player,
+                    plan,
+                    frame,
+                },
             });
         }
     }

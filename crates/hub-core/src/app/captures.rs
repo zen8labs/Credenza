@@ -31,6 +31,7 @@ pub(super) fn capture_entry(capture: &Capture, texts: &Texts) -> ViewEntry {
         finished: false,
         is_collection: false,
         favorite: false,
+        is_clip: false,
     }
 }
 

@@ -856,6 +856,16 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   - *Decorated,* the frame is drawn by the viewer in its own window, as with comics, and its color comes from the photo. The mode is the same for all photos, as one
     looks at many in turn.
   - *Left alone:* files are only read, a photo that is turned is not when the viewer is opened again, and where a photo was taken is not read.
+- **0116 — A video in a folder of photos is one of the photos, and mpv plays it.** Phones put both in one folder, and one looks at them in the order they were taken. So it is
+  an item of the type photo that says it is a clip, and is in no list of videos, nor under *Continue*. The `photo-viewer` plays nothing (ADR-0014).
+  - *One after the other:* the viewer shows the small picture of the clip. To play it, it says so and ends, Hub starts mpv, and then the viewer again at the same place. So only one
+    player ever has the screen, the gamepads and the sound. *Not both at once*, with the viewer below: two programs would have to agree about each of these. *Cost:* Hub's launch screen
+    shows for up to a second in between.
+  - *A slideshow* plays the whole clip and goes on behind it, in the order it had. Leaving the clip stops it there. One that cannot be played is tried once and then left out, or
+    the slideshow would never get past it.
+  - *Full screen, always:* a clip is seconds long, and what decorated mode has around a film is about films.
+  - *When it was recorded* is in MP4 and MOV files (`mvhd`), in UTC, or else in the name. *The small picture* is a frame from mpv, which `photo-viewer thumbnails` runs.
+  - *Live Photos:* a clip of at most 16 MB beside a photo of the same name belongs to that, and is left out. If the photo cannot be shown on the machine, the clip is.
 - **0115 — When photos were taken is remembered, and their small pictures are made when they are in view.** A flat list that is scanned at every start (ADR-0017)
   is fine for photos, but opening 20,000 of them for their dates is not. So the database has the date of each, with the size and time of change that the file had; it
   is a cache, and may be deleted.

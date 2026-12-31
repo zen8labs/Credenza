@@ -44,7 +44,7 @@ impl AppState {
         let texts = &self.texts().start;
         let goes_on = self.goes_on(item);
         let label = match (item.kind(), goes_on) {
-            (ContentKind::Photo, _) => texts.look,
+            (ContentKind::Photo, _) if !item.is_clip() => texts.look,
             (ContentKind::Comic, true) => texts.read_on,
             (ContentKind::Comic, false) => texts.read,
             (_, true) => texts.resume,

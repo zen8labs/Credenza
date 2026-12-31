@@ -10,6 +10,7 @@ use hub_core::Dated;
 use hub_library::photos::{Photo, read_taken};
 
 use crate::fs::DesktopFs;
+use crate::when;
 
 /// How many are taken in at once. Each time the whole library is put in order anew.
 const BATCH: usize = 5_000;
@@ -31,7 +32,7 @@ impl Reading {
                 let (start, count) = (Instant::now(), unread.len());
                 let fs = DesktopFs::new();
                 for photo in unread {
-                    let taken = match read_taken(&fs, &photo.path) {
+                    let taken = match read_taken(&fs, &photo.path, &when::ahead) {
                         Ok(taken) => taken,
                         // It may be there again the next time.
                         Err(error) => {

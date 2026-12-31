@@ -36,6 +36,7 @@ fn collection_entry(collection: &Collection, texts: &Texts) -> ViewEntry {
         finished: false,
         is_collection: true,
         favorite: collection.favorite,
+        is_clip: false,
     }
 }
 
@@ -317,13 +318,17 @@ impl AppState {
         let subtitle = item.subtitle_in(&self.settings.preferences().time, texts);
         Some(ViewEntry {
             title: item.title.clone(),
-            badge: (texts.kind)(item.kind()),
+            badge: match item.is_clip() {
+                true => texts.captures.video,
+                false => (texts.kind)(item.kind()),
+            },
             subtitle: marked(subtitle, item.favorite),
             cover: item.metadata.cover.clone(),
             progress: reached.percent(),
             finished: reached.finished,
             is_collection: false,
             favorite: item.favorite,
+            is_clip: item.is_clip(),
         })
     }
 

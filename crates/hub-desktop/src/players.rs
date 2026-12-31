@@ -1,10 +1,11 @@
 //! The players as they are on this machine: where each keeps its files, and the gamepads they
 //! are told about. What to start is up to `hub-players`.
 
-use std::path::PathBuf;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 use hub_core::{
-    AppState, Capture, ContentKind, GamepadStyle, ItemDetails, LibraryItem, Mode, Output,
+    AppState, ContentKind, GamepadStyle, ItemDetails, ItemId, LibraryItem, Mode, Output,
     Players as Chosen, Scope, Status, Texts, VideoSettings,
 };
 use hub_players::comic::{self, ComicReader};
@@ -110,25 +111,27 @@ impl Players {
             .launch_plan((comic, anew), settings, gamepad_mappings)
     }
 
-    /// How to show `photos` from the one at the place `start` on, by themselves if it is a
-    /// `slideshow`.
+    /// How to show `photos` in this `way`, from the one at the place `start` on. The `broken` ones
+    /// are videos that could not be played.
     pub fn look_at(
         &self,
         (photos, start): (Vec<&LibraryItem>, usize),
-        (slideshow, mode): (bool, Mode),
+        broken: &HashSet<ItemId>,
+        way: photo::Way,
         gamepad_mappings: &[String],
     ) -> LaunchPlan {
         let photos = photos.iter().map(|photo| photo::Shown {
             path: photo.source.clone(),
             favorite: photo.favorite,
+            clip: photo
+                .is_clip()
+                .then(|| photo.metadata.cover.clone())
+                .flatten(),
+            broken: broken.contains(&photo.id),
         });
         let photos = (photos.collect(), start);
-        self.photos.launch_plan(
-            photos,
-            (slideshow, mode),
-            &self.photo_list,
-            gamepad_mappings,
-        )
+        self.photos
+            .launch_plan(photos, way, &self.photo_list, gamepad_mappings)
     }
 
     /// How to play `track`, and those around it, as is `chosen` for each, on the device
@@ -190,10 +193,11 @@ impl Players {
         self.fitted(plan)
     }
 
-    /// How to play the video of the screen `capture`, as is `chosen` for all videos.
-    pub fn watch_capture(
+    /// How to play the short video at `path`, called `title`, which is none of the library's
+    /// videos: as is `chosen` for all of those.
+    pub fn watch_short(
         &self,
-        capture: &Capture,
+        (title, path): (&str, &Path),
         chosen: &Chosen,
         texts: &Texts,
         gamepad_mappings: Vec<String>,
@@ -203,7 +207,7 @@ impl Players {
             season: None,
             episode: None,
         };
-        let video = LibraryItem::new(&capture.title, &capture.path, None, details);
+        let video = LibraryItem::new(title, path, None, details);
         let all = VideoSettings {
             // It is short.
             resume: Some(false),

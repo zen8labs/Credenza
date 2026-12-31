@@ -48,6 +48,8 @@ pub enum PlayerRequest {
     /// To play something.
     Start {
         item: KeptItem,
+        /// The type whose player it has, which is another one for a video among photos.
+        player: ContentKind,
         plan: LaunchPlan,
         /// How it is shown, if that can be chosen.
         frame: Option<Frame>,
@@ -118,6 +120,25 @@ struct Viewed {
     /// The video that it shows now, and how far that is.
     shown: ItemId,
     reached: Option<Reached>,
+    /// Whether it is one of the library's videos, of which that is kept.
+    is_kept: bool,
+    /// Whether it was near its end, if that is known.
+    is_finished: Option<bool>,
+}
+
+/// What takes the screen once a player is gone.
+enum Next {
+    /// The video at this `path`, which the photos came to.
+    Clip {
+        path: PathBuf,
+        /// The order of their slideshow, if there is one.
+        order: Option<Vec<usize>>,
+    },
+    /// The photos again, from that video on.
+    Photos {
+        path: PathBuf,
+        order: Option<Vec<usize>>,
+    },
 }
 
 /// The player that has the screen.
@@ -126,6 +147,9 @@ pub struct Playing {
     title: String,
     /// What it plays, unless it was opened by itself.
     item: Option<KeptItem>,
+    /// The type whose player it is, if it plays something.
+    player: Option<ContentKind>,
+    next: Option<Next>,
     running: Box<dyn Running>,
     reports: Receiver<Report>,
     /// Whether it runs, and is stored as what is played.
@@ -223,16 +247,21 @@ impl Handoff {
             | PlayerRequest::Add {
                 item, listening, ..
             } => {
-                self.release(&item.title, Some(item.id), (true, false));
+                self.release(&item.title, Some(item.id), Some(ContentKind::Music));
                 music.play(item.title.clone(), listening);
                 self.store_music(item);
             }
-            PlayerRequest::Start { item, plan, frame } => {
+            PlayerRequest::Start {
+                item,
+                player,
+                plan,
+                frame,
+            } => {
                 // Reading and looking at photos go well with music.
-                if !matches!(item.kind, ContentKind::Comic | ContentKind::Photo) {
+                if !matches!(player, ContentKind::Comic | ContentKind::Photo) {
                     music.interrupt();
                 }
-                self.start(item.title.clone(), Some(item), plan, frame);
+                self.start(item.title.clone(), Some((item, player)), plan, frame);
             }
             PlayerRequest::Open { name, plan, frame } => {
                 music.interrupt();
@@ -262,7 +291,7 @@ impl Handoff {
                 MusicAction::Next => music.ask(&Ask::Next),
                 MusicAction::Open => {
                     let track = music.track().unwrap_or_default();
-                    self.release(&track.title, None, (true, false));
+                    self.release(&track.title, None, Some(ContentKind::Music));
                     music.show();
                 }
             },
@@ -289,15 +318,18 @@ impl Handoff {
         listening.1 = false;
     }
 
-    /// Has the player of `plan` take the screen, or a part of it if the `frame` says so.
-    fn start(&self, title: String, item: Option<KeptItem>, plan: LaunchPlan, frame: Option<Frame>) {
+    /// Has the player of `plan` take the screen, or a part of it if the `frame` says so. An item is
+    /// given with the type whose player that is.
+    fn start(
+        &self,
+        title: String,
+        item: Option<(KeptItem, ContentKind)>,
+        plan: LaunchPlan,
+        frame: Option<Frame>,
+    ) {
+        let (item, player) = item.unzip();
         let id = item.as_ref().map(|item| item.id);
-        let own_pace = item.as_ref().is_some_and(|item| match item.kind {
-            ContentKind::Game | ContentKind::Video => true,
-            ContentKind::Comic | ContentKind::Music | ContentKind::Photo => false,
-        });
-        // The overlay is for what is played.
-        self.release(&title, id, (item.is_some(), own_pace));
+        self.release(&title, id, player);
         let (plan, framed) = match &self.screen {
             Some(screen) => {
                 let (plan, framed) = around::frame(&title, plan, frame);
@@ -308,8 +340,8 @@ impl Handoff {
             }
             None => (plan, None),
         };
-        let own_mode = item.as_ref().and_then(|item| match item.kind {
-            ContentKind::Comic => Some(self.session.mode_of_comic(item.id)),
+        let own_mode = player.zip(id).and_then(|(player, id)| match player {
+            ContentKind::Comic => Some(self.session.mode_of_comic(id)),
             ContentKind::Photo => Some(self.session.mode_of_photos()),
             _ => None,
         });
@@ -319,6 +351,8 @@ impl Handoff {
             title,
             shown: id,
             item,
+            player,
+            next: None,
             running,
             reports,
             runs: false,
@@ -345,7 +379,7 @@ impl Handoff {
         match turn.flatten() {
             Some(Turn::Away) => {
                 let track = self.music.track().unwrap_or_default();
-                self.release(&track.title, None, (true, false));
+                self.release(&track.title, None, Some(ContentKind::Music));
             }
             Some(Turn::Back) => {
                 self.drop_overlay();
@@ -447,25 +481,34 @@ impl Handoff {
         }
     }
 
-    /// Keeps how far videos were watched, once their player is gone.
-    fn finish_viewing(&self) {
-        if let Some(viewed) = self.viewing.take() {
-            for watched in viewed.viewing.finish() {
+    /// Keeps how far videos were watched, once their player is gone. Returns whether that is known
+    /// to be before the end of the last one.
+    fn finish_viewing(&self) -> bool {
+        let Some(viewed) = self.viewing.take() else {
+            return false;
+        };
+        let mut is_finished = viewed.is_finished;
+        for watched in viewed.viewing.finish() {
+            is_finished = Some(watched.finished);
+            if viewed.is_kept {
                 self.keep(&watched);
             }
         }
+        is_finished == Some(false)
     }
 
     /// Waits for what is reported of `playing`.
     fn follow(&self, playing: Playing) {
         if let Some(item) = &playing.item
-            && item.kind == ContentKind::Video
+            && playing.player == Some(ContentKind::Video)
         {
             let viewing = self.session.players().video.follow();
             self.viewing.replace(viewing.map(|viewing| Viewed {
                 viewing,
                 shown: item.id,
                 reached: None,
+                is_kept: item.kind == ContentKind::Video,
+                is_finished: None,
             }));
         }
         self.playing.replace(Some(playing));
@@ -487,6 +530,10 @@ impl Handoff {
             return false;
         };
         let news = viewed.viewing.take();
+        viewed.is_finished = news.last().map(|it| it.finished).or(viewed.is_finished);
+        if !viewed.is_kept {
+            return false;
+        }
         for watched in &news {
             let item = self.keep(watched);
             viewed.reached = Some(watched.reached());
@@ -524,7 +571,7 @@ impl Handoff {
 
     /// Takes in these `lines` that one of Hub's own programs said.
     fn follow_lines(&self, playing: &mut Playing, lines: &[String]) {
-        match playing.item.as_ref().map(|item| item.kind) {
+        match playing.player {
             Some(ContentKind::Comic) => self.follow_comic(playing, lines),
             Some(ContentKind::Photo) => self.follow_photo(playing, lines),
             _ => {}
@@ -545,6 +592,9 @@ impl Handoff {
                 }
                 photo::Said::Marked { path, on } => {
                     self.session.mark(ContentKind::Photo, &path, on);
+                }
+                photo::Said::Play { path, order } => {
+                    playing.next = Some(Next::Clip { path, order });
                 }
                 // Without a desktop nobody turns the screen off.
                 photo::Said::Slideshow { on } => {
@@ -586,7 +636,7 @@ impl Handoff {
             }
         };
         self.follow_lines(playing, &lines);
-        if playing.item.as_ref().is_some_and(goes_with_music) {
+        if goes_with_music(playing.player) {
             self.session.play_music_for(Some(ContentKind::Photo));
             self.session.sounds().update();
         }
@@ -627,8 +677,8 @@ impl Handoff {
             return;
         }
         self.timer.stop();
-        let kind = playing.item.as_ref().map(|item| item.kind);
-        self.finish_viewing();
+        let (player, next) = (playing.player, playing.next.take());
+        let is_whole = !self.finish_viewing() && !matches!(report, Report::Ended(Ended::Stopped));
         self.drop_overlay();
         let title = std::mem::take(&mut playing.title);
         let changes_files = playing.changes_files;
@@ -639,11 +689,41 @@ impl Handoff {
         if changes_files {
             self.frontend.scan_anew();
         }
-        self.tell(&title, kind, report);
+        let is_broken = self.tell(&title, player, report);
+        if let Some(next) = next {
+            self.go_on(next, is_whole, is_broken);
+        }
     }
 
-    /// Says what went wrong with the player of the item called `title`, if anything did.
-    fn tell(&self, title: &str, kind: Option<ContentKind>, report: Report) {
+    /// Has what is `next` take the screen. The one before `is_whole` unless the user left it, and may
+    /// be broken.
+    fn go_on(&self, next: Next, is_whole: bool, is_broken: bool) {
+        match next {
+            Next::Clip { path, order } if is_whole && !is_broken => {
+                let (item, plan) = self.session.play_clip(&path);
+                self.music.interrupt();
+                let title = item.title.clone();
+                let item = Some((item, ContentKind::Video));
+                self.start(title, item, plan, Some(Frame::whole()));
+                if let Some(playing) = &mut *self.playing.borrow_mut() {
+                    playing.next = Some(Next::Photos { path, order });
+                }
+            }
+            Next::Clip { .. } => {}
+            Next::Photos { path, order } => {
+                let order = order.filter(|_| is_whole);
+                // They may be gone.
+                if let Some((item, plan)) = self.session.look_again((&path, is_broken), order) {
+                    let title = item.title.clone();
+                    self.start(title, Some((item, ContentKind::Photo)), plan, None);
+                }
+            }
+        }
+    }
+
+    /// Says what went wrong with the player of the item called `title`, if anything did. Returns
+    /// whether it did.
+    fn tell(&self, title: &str, kind: Option<ContentKind>, report: Report) -> bool {
         let failure = match report {
             Report::Running { .. } | Report::Said(_) => None,
             Report::Ended(ended) => {
@@ -655,15 +735,19 @@ impl Handoff {
                 Some(Failure::NotStarted(error))
             }
         };
-        if let Some(failure) = failure {
+        if let Some(failure) = &failure {
             let notice = failure.message(title, &self.storage.texts().messages);
             self.session.fail(&notice);
         }
+        failure.is_some()
     }
 
-    /// Lets go of everything the player needs. If it `has_overlay`, that can be opened over it, and a display may
-    /// wait for its frames if it has an `own_pace`.
-    fn release(&self, title: &str, item: Option<ItemId>, (has_overlay, own_pace): (bool, bool)) {
+    /// Lets go of everything needed by the player, which is that of this type if it plays something.
+    fn release(&self, title: &str, item: Option<ItemId>, player: Option<ContentKind>) {
+        // The overlay is for what is played.
+        let has_overlay = player.is_some();
+        // A display may wait for the frames of these.
+        let own_pace = matches!(player, Some(ContentKind::Game | ContentKind::Video));
         if let Some(screen) = &self.screen {
             self.surround();
             let key = has_overlay && self.storage.settings.borrow().overlay_key();
@@ -679,8 +763,7 @@ impl Handoff {
         self.frontend.appearance().watch_edits(false);
         self.input.release(self.session.gamepads());
         self.combo.set(self.input.active());
-        let item = item.and_then(|item| self.session.kept(item));
-        if !item.as_ref().is_some_and(goes_with_music) {
+        if !goes_with_music(player) {
             self.session.sounds().release();
         }
         tracing::info!(title, "input and sound released");
@@ -705,10 +788,10 @@ impl Handoff {
     }
 }
 
-/// Whether the background music goes on while the player of `item` has the screen: the viewer of
-/// photos makes no sound.
-fn goes_with_music(item: &KeptItem) -> bool {
-    item.kind == ContentKind::Photo
+/// Whether the background music goes on while the player of this type has the screen: the viewer
+/// of photos makes no sound.
+fn goes_with_music(player: Option<ContentKind>) -> bool {
+    player == Some(ContentKind::Photo)
 }
 
 /// The time, in seconds since the Unix epoch.

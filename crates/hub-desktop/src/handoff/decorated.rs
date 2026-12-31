@@ -186,7 +186,7 @@ impl Handoff {
             self.music.set_mode(mode);
             return self.frontend.refresh();
         };
-        let kind = playing.item.as_ref().map(|item| item.kind);
+        let kind = playing.player;
         // These draw what is around them themselves.
         if let (Some(kind), Some(own), Some(shown)) = (kind, &mut playing.own_mode, playing.shown) {
             *own = mode;

@@ -110,7 +110,7 @@ impl Handoff {
         let Some(playing) = &*playing else {
             return self.music.set_aside(on);
         };
-        match playing.item.as_ref().map(|item| item.kind) {
+        match playing.player {
             Some(ContentKind::Comic) => {
                 if let Some(line) = comic::aside(on) {
                     playing.running.say(line);

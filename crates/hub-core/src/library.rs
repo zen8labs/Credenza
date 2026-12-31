@@ -153,13 +153,15 @@ pub enum ItemDetails {
         /// Issue number. Text, because `1.5` and `Annual 1` are real issues.
         number: Option<String>,
     },
-    /// A photo.
+    /// A photo, or a video from among photos, as phones leave them.
     Photo {
         /// The album it is in: the path of its folder, from the one with all photos. Two folders
         /// of the same name are two albums.
         album: Option<String>,
         /// When it was taken, as far as that is known.
         taken: Option<Taken>,
+        /// Whether it is a video, which is played rather than looked at.
+        is_clip: bool,
     },
 }
 
@@ -357,6 +359,11 @@ impl LibraryItem {
         self.details.kind()
     }
 
+    /// Whether it is a video among photos.
+    pub fn is_clip(&self) -> bool {
+        matches!(self.details, ItemDetails::Photo { is_clip: true, .. })
+    }
+
     /// A short line placing the item: its console, episode, artist or issue.
     /// Empty when nothing is known.
     pub fn subtitle(&self, texts: &Texts) -> String {
@@ -388,10 +395,20 @@ impl LibraryItem {
             ItemDetails::Comic { series, number } => {
                 join([series.clone(), number.as_ref().map(|n| format!("#{n}"))])
             }
-            ItemDetails::Photo { album, taken } => join([
-                album.as_deref().map(|album| last_folder(album).into()),
-                taken.map(|taken| times.day(&taken.moment(), texts)),
-            ]),
+            ItemDetails::Photo {
+                album,
+                taken,
+                is_clip,
+            } => {
+                let place = join([
+                    album.as_deref().map(|album| last_folder(album).into()),
+                    taken.map(|taken| times.day(&taken.moment(), texts)),
+                ]);
+                match is_clip {
+                    true => format!("▶ {place}").trim_end().into(),
+                    false => place,
+                }
+            }
         }
     }
 }

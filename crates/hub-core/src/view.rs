@@ -91,6 +91,8 @@ pub struct ViewEntry {
     pub is_collection: bool,
     /// Whether it is a favorite.
     pub favorite: bool,
+    /// Whether it is a video among photos.
+    pub is_clip: bool,
 }
 
 /// The focused card's detail, for the pane beside the grid.

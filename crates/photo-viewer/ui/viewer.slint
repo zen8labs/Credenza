@@ -233,6 +233,8 @@ export component ViewerWindow inherits Window {
     // What was just done, which shows for a moment whenever `signs` changes.
     in property <Sign> sign;
     in-out property <int> signs;
+    // Whether it is a video that shows, which has a sign for as long as it does.
+    in property <bool> is-clip;
     // Said instead of a photo.
     in property <string> problem;
 
@@ -392,11 +394,12 @@ export component ViewerWindow inherits Window {
     }
     sign := Rectangle {
         in-out property <bool> shown;
+        property <Sign> what: root.is-clip && !self.shown ? Sign.play : root.sign;
         width: 112 * Unit.u;
         height: self.width;
         border-radius: self.width / 2;
         background: #000000a0;
-        opacity: self.shown ? 1 : 0;
+        opacity: self.shown || root.is-clip ? 1 : 0;
         animate opacity { duration: 250ms; }
 
         Path {
@@ -404,11 +407,11 @@ export component ViewerWindow inherits Window {
             height: self.width;
             viewbox-width: 24;
             viewbox-height: 24;
-            fill: root.sign == Sign.no-favorite ? transparent : #f2f2f2;
+            fill: sign.what == Sign.no-favorite ? transparent : #f2f2f2;
             stroke: #f2f2f2;
-            stroke-width: root.sign == Sign.no-favorite ? 3 * Unit.u : 0;
-            commands: root.sign == Sign.play ? "M 5 2 L 22 12 L 5 22 Z"
-                : root.sign == Sign.pause ? "M 4 2 H 9 V 22 H 4 Z M 15 2 H 20 V 22 H 15 Z"
+            stroke-width: sign.what == Sign.no-favorite ? 3 * Unit.u : 0;
+            commands: sign.what == Sign.play ? "M 5 2 L 22 12 L 5 22 Z"
+                : sign.what == Sign.pause ? "M 4 2 H 9 V 22 H 4 Z M 15 2 H 20 V 22 H 15 Z"
                 : "M12 21 C5 15.5 2 12 2 8.3 A5.3 5.3 0 0 1 12 6 A5.3 5.3 0 0 1 22 8.3 C22 12 19 15.5 12 21 Z";
         }
     }

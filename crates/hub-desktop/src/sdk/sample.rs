@@ -176,6 +176,7 @@ pub fn library(artwork: &Path) -> Result<Library> {
         let details = ItemDetails::Photo {
             album: Some(album.into()),
             taken: Taken::from_unix(1_735_000_000 - at as i64 * 777_777),
+            is_clip: false,
         };
         let path = format!("/sample/{album}/IMG_{at:04}.jpg");
         let title = match at {

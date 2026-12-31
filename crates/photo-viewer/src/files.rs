@@ -23,7 +23,7 @@ pub fn find(paths: &[PathBuf]) -> Result<List> {
         return Ok(List {
             photos,
             start: at,
-            favorites: None,
+            ..List::default()
         });
     }
     let mut photos = Vec::new();

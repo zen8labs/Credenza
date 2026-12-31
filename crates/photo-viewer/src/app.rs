@@ -253,8 +253,14 @@ impl App {
             self.window.set_problem(texts::NOTHING.into());
             return Ok(());
         }
+        let mut files = paths.clone();
+        for (clip, picture) in &found.clips {
+            if let Some(file) = files.get_mut(*clip) {
+                file.clone_from(picture);
+            }
+        }
         let weak = self.window.as_weak();
-        let pictures = Pictures::start(paths.clone(), move || {
+        let pictures = Pictures::start(files, move || {
             // The window may be gone.
             let _ = weak.upgrade_in_event_loop(|window| window.invoke_arrived());
         })?;
@@ -262,6 +268,13 @@ impl App {
         viewer.set_favorites(found.favorites.map(|places| places.into_iter().collect()));
         if let Some(store) = &self.store {
             viewer.set_choices(store.choices());
+        }
+        viewer.set_clips(found.clips.into_iter().map(|(clip, _)| clip).collect());
+        for broken in found.broken {
+            viewer.leave_out(broken);
+        }
+        if let Some(order) = found.after {
+            viewer.go_on(order);
         }
         self.open.replace(Some(Open {
             viewer,
@@ -519,6 +532,7 @@ impl App {
         self.tell(open);
         self.show_photo(open);
         self.show_menu(open);
+        self.leave_for_clip(open);
         let goes_on = open.viewer.is_moving() || self.held().is_some();
         if !goes_on {
             self.last_frame.take();
@@ -526,12 +540,28 @@ impl App {
         self.window.set_moving(goes_on);
     }
 
+    /// Has Hub play the video that shows, if it is time for that. There is one player at a time.
+    fn leave_for_clip(&self, open: &Open) {
+        if self.done.get() || self.aside.load(Ordering::Relaxed) {
+            return;
+        }
+        let Some(order) = open.viewer.clip_to_play() else {
+            return;
+        };
+        if let (Some(pipe), Some(path)) = (&*self.pipe.borrow(), open.paths.get(open.viewer.at())) {
+            let path = path.clone();
+            pipe.say(&Said::Play { path, order });
+        }
+        self.quit();
+    }
+
     /// Tells Hub which photo shows, if that is another one.
     fn tell(&self, open: &Open) {
         let at = open.viewer.at();
         let on = open.viewer.is_running();
         let (told, told_on) = self.told.replace((Some(at), on));
-        if told_on != on {
+        // It is nothing new that one goes on after a video.
+        if told_on != on && told.is_some() {
             self.sign(if on { Sign::Play } else { Sign::Pause });
         }
         let pipe = self.pipe.borrow();
@@ -605,11 +635,14 @@ impl App {
     /// Has the next photo of the slideshow fade in, once it is time and it is there.
     fn go_ahead(&self, open: &mut Open) {
         let (viewer, pictures) = (&mut open.viewer, &open.pictures);
-        while let Some(broken) = viewer.upcoming().filter(|next| pictures.is_broken(*next)) {
+        // A video can be played without a picture.
+        let is_broken = |viewer: &Viewer, next| pictures.is_broken(next) && !viewer.is_clip(next);
+        while let Some(broken) = viewer.upcoming().filter(|next| is_broken(viewer, *next)) {
             viewer.leave_out(broken);
         }
         let next = viewer.upcoming();
-        if viewer.is_due() && next.is_none_or(|next| pictures.has(viewer, next)) {
+        let is_there = |next| pictures.has(viewer, next) || pictures.is_broken(next);
+        if viewer.is_due() && next.is_none_or(is_there) {
             viewer.go_ahead();
             if viewer.fading().is_some() {
                 let mut shown = self.shown.get();
@@ -687,7 +720,9 @@ impl App {
         if let Some(asked) = asked.take() {
             tracing::debug!(photo = at + 1, after = ?asked.elapsed(), "shown");
         }
-        let problem = if is_broken {
+        self.window
+            .set_is_clip(viewer.is_clip(at) && !viewer.is_running());
+        let problem = if is_broken && !viewer.is_clip(at) {
             texts::broken(&name(paths, at))
         } else {
             String::new()
@@ -771,7 +806,9 @@ impl App {
         if shown.facts != facts {
             shown.facts = facts;
             self.shown.set(shown);
-            let facts = viewer.facts(at).map(menu::about).unwrap_or_default();
+            // Of a video, these would be about its picture.
+            let facts = viewer.facts(at).filter(|_| !viewer.is_clip(at));
+            let facts = facts.map(menu::about).unwrap_or_default();
             let facts = facts.into_iter().map(|(label, value)| Fact {
                 label: label.into(),
                 value: value.into(),

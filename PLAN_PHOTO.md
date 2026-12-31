@@ -128,9 +128,9 @@ Mọi thứ nút làm được đều có trong menu, vì không có chữ gợi
 - **Bìa:** `photo-viewer thumbnails` vẫn giữ hàng đợi. Gặp clip thì nó chạy mpv lấy một khung hình. Hub cho nó biết mpv ở đâu.
 - **Mở clip từ Hub:** mpv phát, do Hub mở, như video nhưng không nhớ chỗ đang xem. Xong thì về đúng ô.
 - **Trong `photo-viewer`:** clip hiện bằng bìa của nó với dấu ▶. Bấm A thì nó báo `play` rồi thoát; Hub mở mpv, hết clip thì mở lại `photo-viewer` ở chỗ cũ. Hub chỉ có một trình phát giữ màn hình, nên hai chương trình không bao giờ chạy chồng lên nhau.
-- **Trình chiếu gặp clip:** phát hết clip rồi chiếu tiếp từ mục sau. Người xem thoát khỏi clip thì trình chiếu dừng ở clip đó.
+- **Trình chiếu gặp clip:** phát hết clip rồi chiếu tiếp từ mục sau. Người xem thoát khỏi clip thì trình chiếu dừng ở clip đó. Clip hỏng chỉ được thử một lần, rồi trình chiếu bỏ qua nó.
 - **Nhạc:** clip có tiếng, nên nhạc dừng khi phát, như với video.
-- **Live Photo:** ảnh và clip cùng tên trong một thư mục là một ô, chỉ có ảnh. Ảnh không hiện được trên máy đó thì clip được giữ.
+- **Live Photo:** ảnh và clip cùng tên trong một thư mục là một ô, chỉ có ảnh, nếu clip không quá 16 MB. Ảnh không hiện được trên máy đó thì clip được giữ.
 - **Không có Hub** thì `photo-viewer` bỏ qua clip, như bây giờ.
 
 ## 5. Các giai đoạn
@@ -208,8 +208,9 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
   *Đo được* đúng năm: LB ba lần, Select, A, với nhạc nền của tab Photos.
 - [x] **3.3 Yêu thích khi đang xem**, hai chiều với Hub.
   *Đạt khi* bấm X rồi về Hub thì ảnh đã có trong *Favorites*, và khởi động lại vẫn còn.
-- [ ] **3.4 HEIC và AVIF** bằng `libheif` (`libheif-rs`), theo kết quả 0.4: xoay theo tệp, rồi mới theo EXIF. Nơi không giải mã được HEVC thì không liệt kê ảnh đó, và cài đặt nói một dòng.
+- [x] **3.4 HEIC và AVIF** bằng `libheif` (`libheif-rs`), theo kết quả 0.4: xoay theo tệp, rồi mới theo EXIF. Nơi không giải mã được HEVC thì không liệt kê ảnh đó, và cài đặt nói một dòng.
   *Đạt khi* ảnh iPhone hiện đúng màu, đúng chiều trong Flatpak. Bản image chờ quyết định về H.265 của bạn.
+  *Đã thử* trong Flatpak với ảnh của iPhone 7, iPhone 15 Pro và một ảnh AVIF: đúng chiều, màu tự nhiên khi nhìn bằng mắt, ảnh nhỏ cũng vậy. RPM chưa thử.
 - [x] **3.5 Trang trí và overlay.** Ảnh trong một khung, màu xung quanh lấy từ ảnh.
   *Đạt khi* đổi chế độ khi đang chiếu mà không mất vị trí.
 
@@ -220,8 +221,9 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 **Mục tiêu:** album từ điện thoại hiện đủ, cả ảnh lẫn clip.
 
 - [x] **4.1 Viết thiết kế trước** vào kế hoạch này (4.7): clip là mục loại gì, và trình chiếu làm gì khi gặp clip. mpv vẫn là chương trình phát, do Hub mở.
-- [ ] **4.2 Hiện clip trong album**, có dấu riêng, bìa do mpv làm như Hub đang làm cho video.
-- [ ] **4.3 Live Photo:** ảnh và clip cùng tên chỉ hiện một ô.
+- [x] **4.2 Hiện clip trong album**, có dấu riêng, bìa do mpv làm như Hub đang làm cho video.
+  *Đã thử* trong máy ảo, toàn màn hình và trang trí: phát từ Hub và từ trình xem, thoát giữa chừng, trình chiếu hai vòng, trộn, overlay, nhạc nền và `music-player` nhường tiếng rồi chạy tiếp. Giữa trình xem và mpv, màn hình mở của Hub hiện 0,5–1 s.
+- [x] **4.3 Live Photo:** ảnh và clip cùng tên chỉ hiện một ô.
 
 **Xong khi** một thư mục chép thẳng từ điện thoại hiện đúng thứ tự thời gian, và clip phát được.
 

@@ -1,12 +1,15 @@
 //! Making small pictures of photos for Hub, for as long as that wants some.
 
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::mpsc::channel;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use hub_picture::{Region, Resizer, save_jpeg};
-use hub_pipe::photo::{Made, Photo, Wanted};
+use hub_pipe::photo::{CLIPS, Made, Photo, Wanted};
 use hub_pipe::{Heard, Pipe};
 use image::RgbImage;
 
@@ -19,6 +22,12 @@ const SHORT_SIDE: u32 = 480;
 const MAX_SIDE: u32 = 1280;
 /// The most photos to work on at once.
 const MAX_WORKERS: usize = 4;
+
+/// What takes a picture out of a video, and how long it may take for that: some files never end.
+const PLAYER: &str = "mpv";
+const TAKES_AT_MOST: Duration = Duration::from_secs(20);
+/// How often to look whether it has.
+const LOOK_EVERY: Duration = Duration::from_millis(20);
 
 /// What there is to make.
 #[derive(Default)]
@@ -91,7 +100,7 @@ impl Queue {
     fn work(&self, say: &dyn Fn(Made)) {
         let mut resizer = Resizer::new();
         while let Some(photo) = self.next() {
-            let made = make(&photo, &mut resizer);
+            let made = make(&photo, &mut resizer, &|| self.lock().closed);
             self.lock().running.remove(&photo);
             let path = photo.path;
             say(match made {
@@ -124,12 +133,77 @@ impl Queue {
     }
 }
 
-/// Makes the small picture of a `photo`, unless it is there.
-fn make(photo: &Photo, resizer: &mut Resizer) -> Result<()> {
+/// Makes the small picture of a `photo`, unless it is there or it `is_over`.
+fn make(photo: &Photo, resizer: &mut Resizer, is_over: &dyn Fn() -> bool) -> Result<()> {
     if photo.thumbnail.exists() {
         return Ok(());
     }
-    let facts = photo::look(&photo.path)?;
+    if !is_clip(&photo.path) {
+        return make_from(&photo.path, &photo.thumbnail, resizer);
+    }
+    // What it writes is called what it wants.
+    let folder = photo.thumbnail.with_extension("frame");
+    let taken = take_frame(&photo.path, &folder, is_over);
+    let made = taken.and_then(|frame| make_from(&frame, &photo.thumbnail, resizer));
+    if let Err(error) = std::fs::remove_dir_all(&folder) {
+        tracing::warn!(folder = %folder.display(), %error, "cannot delete a picture of a video");
+    }
+    made
+}
+
+fn is_clip(path: &Path) -> bool {
+    let extension = path.extension().and_then(|it| it.to_str());
+    extension.is_some_and(|it| CLIPS.iter().any(|clip| it.eq_ignore_ascii_case(clip)))
+}
+
+/// Has a picture of the video at `path` put in a new `folder`, from soon after its beginning, where
+/// some are still dark.
+fn take_frame(path: &Path, folder: &Path, is_over: &dyn Fn() -> bool) -> Result<PathBuf> {
+    std::fs::create_dir_all(folder).context("no place for a picture of a video")?;
+    let mut outdir = std::ffi::OsString::from("--vo-image-outdir=");
+    outdir.push(folder);
+    let mut player = Command::new(PLAYER)
+        .args([
+            // Whatever the user has mpv do is for what they watch.
+            "--no-config",
+            "--no-audio",
+            "--sid=no",
+            "--start=10%",
+            "--hr-seek=no",
+            "--frames=1",
+            "--hwdec=no",
+            "--vd-lavc-threads=2",
+            "--vo=image",
+            "--vo-image-format=jpg",
+            "--really-quiet",
+        ])
+        .arg(outdir)
+        .arg("--")
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .context("mpv does not start")?;
+    let started = Instant::now();
+    loop {
+        if player.try_wait().context("following mpv")?.is_some() {
+            break;
+        }
+        if is_over() || started.elapsed() > TAKES_AT_MOST {
+            player.kill().context("ending mpv")?;
+            player.wait().context("ending mpv")?;
+        }
+        std::thread::sleep(LOOK_EVERY);
+    }
+    let frame = folder.join("00000001.jpg");
+    ensure!(frame.is_file(), "mpv finds no picture in it");
+    Ok(frame)
+}
+
+/// Makes a small picture of the one at `path`.
+fn make_from(path: &Path, thumbnail: &Path, resizer: &mut Resizer) -> Result<()> {
+    let facts = photo::look(path)?;
     let (width, height) = facts.turn.size(facts.size);
     let by = (SHORT_SIDE as f32 / width.min(height) as f32)
         .min(MAX_SIDE as f32 / width.max(height) as f32)
@@ -137,12 +211,9 @@ fn make(photo: &Photo, resizer: &mut Resizer) -> Result<()> {
     let side = |side: u32| ((side as f32 * by).round() as u32).max(1);
     let size = (side(width), side(height));
     let whole = Region::whole(width, height);
-    let pixels = photo::decode(&photo.path)?.make(whole, size, facts.turn, resizer)?;
+    let pixels = photo::decode(path)?.make(whole, size, facts.turn, resizer)?;
     let picture = RgbImage::from_raw(size.0, size.1, pixels);
-    save_jpeg(
-        &picture.context("the picture has another size")?,
-        &photo.thumbnail,
-    )
+    save_jpeg(&picture.context("the picture has another size")?, thumbnail)
 }
 
 #[cfg(test)]

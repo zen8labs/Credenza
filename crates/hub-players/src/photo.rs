@@ -16,6 +16,21 @@ pub const PROGRAM: &str = "photo-viewer";
 pub struct Shown {
     pub path: PathBuf,
     pub favorite: bool,
+    /// The small picture of it if it is a video, which may not be there.
+    pub clip: Option<PathBuf>,
+    /// Whether it is a video that could not be played.
+    pub broken: bool,
+}
+
+/// How photos are shown.
+#[derive(Clone, PartialEq, Eq, Default, Debug)]
+pub struct Way {
+    /// Whether they go on by themselves.
+    pub slideshow: bool,
+    /// Whether the slideshow goes on after the first one, a video that was played, and the order
+    /// it has then, as [`Said::Play`] has it.
+    pub after: Option<Vec<usize>>,
+    pub mode: Mode,
 }
 
 /// What shows photos.
@@ -29,27 +44,32 @@ impl PhotoViewer {
         Self { program }
     }
 
-    /// How to show `photos`, in this order and from the one at the place `start` on, by themselves
-    /// if it is a `slideshow`. They are listed in the file `list`. `gamepad_mappings` say where the
+    /// How to show `photos` in this `way`, in this order and from the one at the place `start` on. They are listed in the file `list`. `gamepad_mappings` say where the
     /// buttons of gamepads are, as SDL writes it.
     pub fn launch_plan(
         &self,
         (mut photos, start): (Vec<Shown>, usize),
-        (slideshow, mode): (bool, Mode),
+        way: Way,
         list: &Path,
         gamepad_mappings: &[String],
     ) -> LaunchPlan {
         // What is not text cannot be listed.
         let is_text = |photo: &Shown| photo.path.to_str().is_some();
         let start = photos.iter().take(start).filter(|it| is_text(it)).count();
+        let count = photos.len();
         photos.retain(is_text);
-        let favorites = photos
-            .iter()
-            .enumerate()
-            .filter(|(_, photo)| photo.favorite);
+        let clips = photos.iter().enumerate();
+        let clips = clips.filter_map(|(place, photo)| Some((place, photo.clip.clone()?)));
         let list_of = List {
             start,
-            favorites: Some(favorites.map(|(place, _)| place).collect()),
+            clips: clips.collect(),
+            broken: places(&photos, |photo| photo.broken),
+            // The places are others without what was left out.
+            after: way.after.map(|order| match photos.len() == count {
+                true => order,
+                false => Vec::new(),
+            }),
+            favorites: Some(places(&photos, |photo| photo.favorite)),
             photos: photos.into_iter().map(|photo| photo.path).collect(),
         };
         let listed = serde_json::to_string(&list_of).unwrap_or_default();
@@ -59,11 +79,11 @@ impl PhotoViewer {
             .arg(list)
             .file(list, listed)
             .piped(hub_pipe::quit());
-        let plan = match slideshow {
+        let plan = match way.slideshow {
             true => plan.arg("--slideshow"),
             false => plan,
         };
-        let plan = match mode {
+        let plan = match way.mode {
             Mode::Decorated => plan.arg("--decorated"),
             Mode::Fullscreen => plan,
         };
@@ -79,6 +99,13 @@ impl PhotoViewer {
             .arg("thumbnails")
             .piped(hub_pipe::quit())
     }
+}
+
+/// Where the `photos` are that are like this.
+fn places(photos: &[Shown], is_it: impl Fn(&Shown) -> bool) -> Vec<usize> {
+    let photos = photos.iter().enumerate();
+    let photos = photos.filter(|(_, photo)| is_it(photo));
+    photos.map(|(place, _)| place).collect()
 }
 
 /// How to ask what the names of the photos end in that can be shown on this machine.
@@ -110,17 +137,35 @@ mod tests {
 
     fn shown(path: impl Into<PathBuf>, favorite: bool) -> Shown {
         let path = path.into();
-        Shown { path, favorite }
+        Shown {
+            path,
+            favorite,
+            clip: None,
+            broken: false,
+        }
     }
 
     #[test]
     fn the_viewer_gets_a_list() {
         let viewer = PhotoViewer::new("pv".into());
-        let photos = vec![shown("/p/a.jpg", false), shown("/p/\"b\"\n.jpg", true)];
+        let clip = Shown {
+            clip: Some("/small/c.jpg".into()),
+            broken: true,
+            ..shown("/p/c.mp4", false)
+        };
+        let photos = vec![
+            shown("/p/a.jpg", false),
+            shown("/p/\"b\"\n.jpg", true),
+            clip,
+        ];
         let list = Path::new("/data/list.json");
         let plan = viewer.launch_plan(
             (photos, 1),
-            (true, Mode::Decorated),
+            Way {
+                slideshow: true,
+                after: None,
+                mode: Mode::Decorated,
+            },
             list,
             &["0300,Pad,a:b0".into()],
         );
@@ -136,7 +181,10 @@ mod tests {
         assert_eq!(plan.args_slice(), expected);
         let (path, listed) = &plan.files()[0];
         assert_eq!(path, list);
-        let expected = r#"{"photos":["/p/a.jpg","/p/\"b\"\n.jpg"],"start":1,"favorites":[1]}"#;
+        let expected = concat!(
+            r#"{"photos":["/p/a.jpg","/p/\"b\"\n.jpg","/p/c.mp4"],"start":1,"#,
+            r#""favorites":[1],"clips":[[2,"/small/c.jpg"]],"broken":[2]}"#
+        );
         assert_eq!(listed, expected);
     }
 
@@ -152,11 +200,15 @@ mod tests {
         ];
         let plan = PhotoViewer::new("pv".into()).launch_plan(
             (photos, 2),
-            (false, Mode::Fullscreen),
+            Way {
+                after: Some(vec![2, 1, 0]),
+                ..Way::default()
+            },
             Path::new("/l"),
             &[],
         );
-        let expected = r#"{"photos":["/p/a.jpg","/p/b.jpg"],"start":1,"favorites":[1]}"#;
+        // The order was of three.
+        let expected = r#"{"photos":["/p/a.jpg","/p/b.jpg"],"start":1,"favorites":[1],"after":[]}"#;
         assert_eq!(plan.files()[0].1, expected);
     }
 

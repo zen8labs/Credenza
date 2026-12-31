@@ -4,21 +4,28 @@
 //! for thousands of files: a scan opens none, and goes by what was read in the same file before,
 //! then by a day in the name, then by when the file was changed. [`read_taken`] is for those that
 //! nothing was read in yet. Where a photo was taken is never read.
+//!
+//! Videos in these folders are among the photos, but for the seconds of one that a phone keeps
+//! with a photo of the same name.
 
 use std::collections::{HashMap, HashSet};
-use std::io::{BufReader, ErrorKind};
+use std::io::{BufReader, ErrorKind, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use exif::{Exif, In, Tag, Value};
 use hub_core::{ContentKind, Dated, Group, ItemDetails, ItemId, LibraryItem, Taken};
-use hub_pipe::photo::EXTENSIONS;
-use hub_traits::{FileSystem, Stamp, StorageError};
+use hub_pipe::photo::{CLIPS, EXTENSIONS};
+use hub_traits::{FileSystem, ReadSeek, Stamp, StorageError};
 
 use crate::about::{About, Folder};
 use crate::walk::{extension, file_name, stem, walk};
 
 /// Folders in which storage devices keep small copies of photos, and what was deleted.
 const NOT_ALBUMS: [&str; 4] = ["@eaDir", "@Recycle", "#recycle", "$RECYCLE.BIN"];
+
+/// The most bytes in the video that a phone keeps with a photo, which is of three seconds. A larger
+/// one with the name of a photo is something else.
+const MAX_WITH_PHOTO: u64 = 16 * 1024 * 1024;
 
 /// What is kept of photos, so that a scan need not open them.
 pub struct Kept<'a> {
@@ -77,12 +84,19 @@ pub(crate) fn scan(
         walk(fs, root, &is_album, &mut |dir, files| {
             let album = album(root, dir);
             let first = items.len();
-            for path in files.iter().filter(|path| is_photo(path)) {
+            let is_shown = |path: &&PathBuf| kept.formats.contains(&extension(path));
+            let shown = files.iter().filter(is_shown).map(|path| stem(path));
+            let shown: HashSet<_> = shown.collect();
+            for path in files {
+                let is_clip = is_clip(path);
+                if !is_clip && !is_photo(path) {
+                    continue;
+                }
                 let id = ItemId::for_content(ContentKind::Photo, path);
                 if !seen.insert(id) {
                     continue;
                 }
-                if !kept.formats.contains(&extension(path)) {
+                if !is_clip && !is_shown(&path) {
                     not_shown += 1;
                     continue;
                 }
@@ -93,6 +107,9 @@ pub(crate) fn scan(
                         continue;
                     }
                 };
+                if is_clip && stamp.size <= MAX_WITH_PHOTO && shown.contains(&stem(path)) {
+                    continue;
+                }
                 let known = kept.dates.get(path).filter(|known| known.stamp == stamp);
                 let name = stem(path);
                 let taken = known.and_then(|known| known.taken);
@@ -100,7 +117,11 @@ pub(crate) fn scan(
                     .or_else(|| Taken::in_text(&name))
                     .or_else(|| Taken::from_unix(stamp.modified + (kept.ahead)(stamp.modified)));
                 let album = album.clone();
-                let details = ItemDetails::Photo { album, taken };
+                let details = ItemDetails::Photo {
+                    album,
+                    taken,
+                    is_clip,
+                };
                 let year = taken.map(Taken::year);
                 let thumbnail = thumbnail(kept.thumbnails, id, stamp);
                 let mut item = LibraryItem::new(name, path, year, details);
@@ -151,10 +172,26 @@ fn is_photo(path: &Path) -> bool {
     EXTENSIONS.contains(&extension(path).as_str())
 }
 
-/// When the photo at `path` says that it was taken. Fails if it cannot be read, but not if it
-/// says nothing.
-pub fn read_taken(fs: &dyn FileSystem, path: &Path) -> Result<Option<Taken>, StorageError> {
+/// Whether the file at `path` is a video.
+fn is_clip(path: &Path) -> bool {
+    CLIPS.contains(&extension(path).as_str())
+}
+
+/// When the photo or video at `path` says that it was taken. Fails if it cannot be read, but not if
+/// it says nothing. Clocks here are `ahead` of UTC, which is what videos go by.
+pub fn read_taken(
+    fs: &dyn FileSystem,
+    path: &Path,
+    ahead: &dyn Fn(i64) -> i64,
+) -> Result<Option<Taken>, StorageError> {
     let file = fs.open(path)?;
+    if is_clip(path) {
+        return match created(&mut BufReader::new(file)) {
+            Ok(created) => Ok(created.and_then(|at| Taken::from_unix(at + ahead(at)))),
+            Err(error) if error.kind() == ErrorKind::UnexpectedEof => Ok(None),
+            Err(error) => Err(StorageError::Io(error.to_string())),
+        };
+    }
     let mut reader = exif::Reader::new();
     let exif = reader
         .continue_on_error(true)
@@ -168,6 +205,58 @@ pub fn read_taken(fs: &dyn FileSystem, path: &Path) -> Result<Option<Taken>, Sto
         }
         Err(_) => Ok(None),
     }
+}
+
+/// When an MP4 or a QuickTime `file` was made, in seconds since the Unix epoch. Nothing if it does
+/// not say so, or is another file.
+fn created(file: &mut BufReader<Box<dyn ReadSeek>>) -> std::io::Result<Option<i64>> {
+    /// From 1904, which these count from, to 1970.
+    const TO_1970: i64 = 2_082_844_800;
+    // One that is recorded in parts has a box for each. What is wanted is before these.
+    for _ in 0..64 {
+        let start = file.stream_position()?;
+        let mut head = [0; 8];
+        file.read_exact(&mut head)?;
+        let [a, b, c, d, name @ ..] = head;
+        let mut header = 8;
+        let size = match u32::from_be_bytes([a, b, c, d]) {
+            // Up to the end.
+            0 => u64::MAX,
+            1 => {
+                let mut size = [0; 8];
+                file.read_exact(&mut size)?;
+                header = 16;
+                u64::from_be_bytes(size)
+            }
+            size => size.into(),
+        };
+        match &name {
+            // What is in it comes next.
+            b"moov" => continue,
+            b"mvhd" => {
+                let mut version = [0; 4];
+                file.read_exact(&mut version)?;
+                let mut time = [0; 8];
+                let from = if version[0] == 1 { 0 } else { 4 };
+                file.read_exact(&mut time[from..])?;
+                let time = i64::from_be_bytes(time);
+                // A camera that does not know leaves 0.
+                return Ok(time.checked_sub(TO_1970).filter(|time| *time > 0));
+            }
+            _ => {}
+        }
+        if size < header {
+            return Ok(None);
+        }
+        let Some(next) = start
+            .checked_add(size)
+            .filter(|next| *next < i64::MAX as u64)
+        else {
+            return Ok(None);
+        };
+        file.seek(SeekFrom::Start(next))?;
+    }
+    Ok(None)
 }
 
 fn taken(exif: &Exif) -> Option<Taken> {
@@ -223,7 +312,7 @@ mod tests {
     fn summary(fs: &MemoryFs, known: &HashMap<PathBuf, Dated>) -> Vec<String> {
         let items = scan_with(fs, known).items;
         let items = items.iter().map(|item| match &item.details {
-            ItemDetails::Photo { album, taken } => format!(
+            ItemDetails::Photo { album, taken, .. } => format!(
                 "{} | {} | {}",
                 item.title,
                 album.as_deref().unwrap_or("-"),
@@ -319,6 +408,86 @@ mod tests {
     }
 
     #[test]
+    fn videos_are_among_the_photos() {
+        let large = vec![0; MAX_WITH_PHOTO as usize + 1];
+        let fs = MemoryFs::new([
+            ("/p/IMG_1.jpg", Vec::new()),
+            // What a phone keeps with a photo.
+            ("/p/IMG_1.MOV", vec![0; 9]),
+            ("/p/IMG_2.MOV", vec![0; 9]),
+            // Of one that cannot be shown.
+            ("/p/IMG_3.heic", Vec::new()),
+            ("/p/IMG_3.mov", vec![0; 9]),
+            // It only has the same name.
+            ("/p/Trip.jpg", Vec::new()),
+            ("/p/Trip.mp4", large),
+        ]);
+        let found = scan_with(&fs, &HashMap::new());
+        let items = found.items.iter().map(|item| match item.details {
+            ItemDetails::Photo { is_clip, .. } => (item.title.as_str(), is_clip),
+            _ => panic!("not a photo"),
+        });
+        let mut items: Vec<_> = items.collect();
+        items.sort_unstable();
+        let expected = [
+            ("IMG_1", false),
+            ("IMG_2", true),
+            ("IMG_3", true),
+            ("Trip", false),
+            ("Trip", true),
+        ];
+        assert_eq!(items, expected);
+        assert_eq!(found.not_shown, 1);
+    }
+
+    /// An MP4 whose recording was begun `at` a time since 1904.
+    fn made_at(at: u64, is_long: bool) -> Vec<u8> {
+        let boxed = |name: &[u8; 4], inside: &[u8]| {
+            let size = u32::try_from(inside.len() + 8).unwrap().to_be_bytes();
+            [&size[..], name, inside].concat()
+        };
+        let time = at.to_be_bytes();
+        let head = match is_long {
+            true => [&[1, 0, 0, 0][..], &time, &[0; 8]].concat(),
+            false => [&[0; 4][..], &time[4..], &[0; 8]].concat(),
+        };
+        // A long one says its size after its name.
+        let pictures = [&[0, 0, 0, 1][..], b"mdat", &24_u64.to_be_bytes(), &[7; 8]].concat();
+        let movie = boxed(b"moov", &boxed(b"mvhd", &head));
+        [boxed(b"ftyp", b"isom"), pictures, movie].concat()
+    }
+
+    #[test]
+    fn a_video_says_when_it_was_recorded() {
+        // 2020-01-02 03:04:05 UTC.
+        let at = 2_082_844_800 + 1_577_934_245;
+        let mut cut = made_at(at, false);
+        cut.truncate(50);
+        let fs = MemoryFs::new([
+            ("/p/short.mp4", made_at(at, false)),
+            ("/p/long.mov", made_at(at, true)),
+            ("/p/never-set.mp4", made_at(0, false)),
+            ("/p/cut.mp4", cut),
+            ("/p/text.mp4", b"no video at all".to_vec()),
+            ("/p/nothing.mp4", vec![0; 100]),
+            ("/p/empty.mkv", Vec::new()),
+        ]);
+        let ahead = |_| 7 * 3600;
+        let read = |name: &str| read_taken(&fs, &Path::new("/p").join(name), &ahead).unwrap();
+        let expected = Taken::in_text("2020-01-02 10:04:05");
+        assert_eq!((read("short.mp4"), read("long.mov")), (expected, expected));
+        for name in [
+            "never-set.mp4",
+            "cut.mp4",
+            "text.mp4",
+            "nothing.mp4",
+            "empty.mkv",
+        ] {
+            assert_eq!(read(name), None, "{name}");
+        }
+    }
+
+    #[test]
     fn a_photo_in_two_roots_is_one() {
         let fs = MemoryFs::empty_files(&["/p/Trip/a.jpg"]);
         let known = HashMap::new();
@@ -343,7 +512,7 @@ mod tests {
             ("/p/text.jpg", b"no picture".to_vec()),
             ("/p/empty.jpg", Vec::new()),
         ]);
-        let read = |name: &str| read_taken(&fs, &Path::new("/p").join(name)).ok();
+        let read = |name: &str| read_taken(&fs, &Path::new("/p").join(name), &|_| 0).ok();
         let taken = Taken::in_text("2020:01:02 03:04:05");
         assert_eq!(read("a.jpg"), Some(taken));
         for name in ["never-set.jpg", "cut.jpg", "text.jpg", "empty.jpg"] {

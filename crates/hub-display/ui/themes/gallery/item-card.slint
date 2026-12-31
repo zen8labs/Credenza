@@ -51,6 +51,13 @@ export component ItemCard inherits Rectangle {
             color: white;
             font-size: 18px;
         }
+        if data.clip: Text {
+            x: 8px;
+            y: parent.height - self.height - 6px;
+            text: "▶";
+            color: white;
+            font-size: 18px;
+        }
         // Dark inside of light, to be seen on any photo.
         if root.focused: Rectangle {
             border-width: 6px;

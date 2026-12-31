@@ -16,6 +16,7 @@ case $file in
 */Videos/*) hub config set video.mode "$mode" ;;
 */Music/*) hub config set music.mode "$mode" ;;
 */Comics/*) hub config set comics.mode "$mode" ;;
+*/[Pp]hotos/*) hub config set photos.mode "$mode" ;;
 esac
 nav=
 [ -z "$records" ] || nav="HUB_DESKTOP_NAV=wait:500,capture:video,wait:$(((seconds + 5) * 1000)),capture:video"

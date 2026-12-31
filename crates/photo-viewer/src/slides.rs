@@ -149,6 +149,28 @@ impl Slides {
         self.is_on = false;
     }
 
+    /// The photos in the order they come in, or nothing if that is their own.
+    pub fn order(&self) -> &[usize] {
+        &self.order
+    }
+
+    /// Begins with the one that comes after the one that shows, in an `order` that there was
+    /// before. Without such a one it does not begin.
+    pub fn go_on(&mut self, order: Vec<usize>) {
+        self.start();
+        let mut places = order.clone();
+        places.sort_unstable();
+        // Unless the user wants it otherwise since.
+        if self.choices.shuffle && places.into_iter().eq(0..self.count) {
+            self.order = order;
+            self.find();
+        }
+        match self.beside(true) {
+            Some(next) => self.go_to(next),
+            None => self.stop(),
+        }
+    }
+
     /// Takes in that the user went to another photo.
     pub fn go_to(&mut self, photo: usize) {
         self.at = photo;
@@ -289,6 +311,27 @@ mod tests {
         photos.push(7);
         photos.sort_unstable();
         assert_eq!(photos, Vec::from_iter(0..50));
+    }
+
+    #[test]
+    fn it_goes_on_where_it_was() {
+        let mut slides = Slides::new(4, 1);
+        slides.choices.shuffle = true;
+        slides.go_on(vec![3, 1, 0, 2]);
+        assert!(slides.is_on());
+        assert_eq!((slides.at, slides.beside(true)), (0, Some(2)));
+        assert_eq!(slides.order(), [3, 1, 0, 2]);
+        // This is of other photos.
+        slides.go_on(vec![0, 9]);
+        assert_eq!(slides.order().len(), 4);
+        slides.choices = Choices {
+            shuffle: false,
+            repeat: false,
+            ..slides.choices
+        };
+        slides.go_to(3);
+        slides.go_on(Vec::new());
+        assert_eq!((slides.at, slides.is_on()), (3, false));
     }
 
     #[test]

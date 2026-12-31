@@ -695,7 +695,7 @@ impl Search {
             } => place(&[artist, album_artist, album]),
             ItemDetails::Comic { series, .. } => place(&[series]),
             // All folders it is in, and the day as numbers and as words.
-            ItemDetails::Photo { album, taken } => {
+            ItemDetails::Photo { album, taken, .. } => {
                 let day = taken.map(|taken| {
                     let (iso, month) = (TimeStyle::default(), taken.month() as usize - 1);
                     let names = Language::ALL.iter();
@@ -840,7 +840,7 @@ impl Collection {
             _ => {}
         }
         let mut overview = Overview::default();
-        for item in items {
+        for item in photos_first(&items) {
             overview.add(item, group.is_one_work());
         }
         overview
@@ -858,7 +858,7 @@ impl Collection {
         for collection in favorites {
             overview.add_images(&collection.overview);
         }
-        for item in items {
+        for item in photos_first(items) {
             overview.add(item, false);
         }
         let mut kinds = items.iter().map(|item| item.kind());
@@ -877,6 +877,16 @@ impl Collection {
     }
 }
 
+/// The same `items`, with the videos among photos last. A group is then shown by a photo if it
+/// has one, as there is not a picture of every video.
+fn photos_first<'a>(items: &[&'a LibraryItem]) -> impl Iterator<Item = &'a LibraryItem> {
+    let those = |is_clip| {
+        let items = items.iter().copied();
+        items.filter(move |item| item.is_clip() == is_clip)
+    };
+    those(false).chain(those(true))
+}
+
 /// The collections the scanned metadata yields for one `kind`: everything
 /// first, then one per group. The user's own are not among them. Empty when the library has nothing of the kind.
 pub fn auto_collections(library: &Library, kind: ContentKind, texts: &Texts) -> Vec<Collection> {
@@ -890,7 +900,7 @@ pub fn auto_collections(library: &Library, kind: ContentKind, texts: &Texts) -> 
     if kind == ContentKind::Photo {
         items.sort_by(|a, b| Query::default().compare(a, b));
     }
-    for item in &items {
+    for item in photos_first(&items) {
         total += 1;
         all.add(item, false);
     }
@@ -898,7 +908,7 @@ pub fn auto_collections(library: &Library, kind: ContentKind, texts: &Texts) -> 
         // An album is shown by its first one, and all of them by the latest.
         items.reverse();
     }
-    for item in items {
+    for item in photos_first(&items) {
         let groups_of = Group::of(item).into_iter();
         for group in groups_of.filter(|group| !matches!(group, Group::Own(_))) {
             let one_work = group.is_one_work();

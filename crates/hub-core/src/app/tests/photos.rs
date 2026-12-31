@@ -8,6 +8,7 @@ fn photos() -> AppState {
         let details = ItemDetails::Photo {
             album: album.map(Into::into),
             taken: taken.and_then(Taken::from_number),
+            is_clip: name.ends_with("mp4"),
         };
         let path = format!("/p/{}/{name}", album.unwrap_or_default());
         LibraryItem::new(name, path, None, details)
@@ -21,6 +22,23 @@ fn photos() -> AppState {
         photo(new, "IMG_3", Some(20240703070000)),
         photo(None, "scan", None),
     ]))
+}
+
+#[test]
+fn a_video_among_photos_says_so_and_is_played() {
+    let details = ItemDetails::Photo {
+        album: Some("Trip".into()),
+        taken: Taken::from_number(20240612070000),
+        is_clip: true,
+    };
+    let video = LibraryItem::new("VID_1", "/p/Trip/VID_1.mp4", None, details);
+    let mut app = AppState::new(Library::from_items(vec![video]));
+    press(&mut app, &[PrevTab, PrevTab, Confirm]);
+    let entry = app.view().entries[0].clone();
+    assert_eq!((entry.badge, entry.is_clip), ("Video", true));
+    assert_eq!(entry.subtitle, "▶ Trip · 2024-06-12");
+    let video = &app.library().items()[0];
+    assert_eq!(app.start_of(video).label, "Play");
 }
 
 #[test]
@@ -214,4 +232,24 @@ fn a_track_named_while_photos_are_open_plays_with_its_album() {
     let (tracks, place) = app.tracks_around(track);
     let titles: Vec<_> = tracks.iter().map(|track| &*track.title).collect();
     assert_eq!((titles, place), (vec!["a", "b"], 1));
+}
+
+#[test]
+fn an_album_is_shown_by_a_photo_rather_than_by_a_video() {
+    let one = |name: &str, day: i64, is_clip: bool| {
+        let details = ItemDetails::Photo {
+            album: Some("Trip".into()),
+            taken: Taken::from_number(20240600000000 + day * 1_000_000),
+            is_clip,
+        };
+        let mut item = LibraryItem::new(name, format!("/p/{name}"), None, details);
+        item.metadata.cover = Some(format!("/covers/{name}").into());
+        item
+    };
+    let items = vec![one("a", 1, true), one("b", 2, false), one("c", 3, true)];
+    let mut app = AppState::new(Library::from_items(items));
+    press(&mut app, &[PrevTab, PrevTab]);
+    let entries = app.view().entries;
+    let covers: Vec<_> = entries.iter().map(|card| card.cover.clone()).collect();
+    assert_eq!(covers, [Some("/covers/b".into()), Some("/covers/b".into())]);
 }

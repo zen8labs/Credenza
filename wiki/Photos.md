@@ -1,6 +1,7 @@
 Credenza has a photo viewer of its own, for JPEG, PNG, WebP, HEIC and AVIF. It never changes your photos.
 
 - [Albums](#albums)
+- [Videos](#videos)
 - [Slideshow](#slideshow)
 - [Controls](#controls)
 - [HEIC](#heic)
@@ -19,6 +20,12 @@ Favorites and your own collections work as for everything else. Which photos you
 
 Small versions of your photos are kept in the data folder of Credenza, and are made when you first scroll to them.
 
+## Videos
+
+Videos in your photo folders, as phones leave them, are shown among the photos in the order they were recorded, with a ▶. **A** plays one, and you come back to where you were. They are not in the **Video** tab.
+
+The short video of a Live Photo is left out, as you have the photo.
+
 ## Slideshow
 
 Press **Select** on an album, a collection of photos, **All Photos** or the favorites, then choose **Slideshow**. On a single photo it starts there and goes on with the rest of the album. While you look at photos, **A** starts and stops it.
@@ -31,7 +38,7 @@ The menu of the viewer has its settings, which are kept for the next time:
 | **Shuffle** | In a random order |
 | **Repeat** | Start again at the end |
 
-Left and Right still go to the photo before or after. The screen stays on. Music goes on, so start an album first for a slideshow with music; the [overlay](Decorated-Mode-and-Overlay#overlay) changes the track.
+Left and Right still go to the photo before or after. Videos are played to the end, then the slideshow goes on; **B** stops it at that video. The screen stays on. Music goes on and pauses for videos, so start an album first for a slideshow with music; the [overlay](Decorated-Mode-and-Overlay#overlay) changes the track.
 
 ## Controls
 
@@ -39,7 +46,7 @@ Left and Right still go to the photo before or after. The screen stays on. Music
 |---|---|---|---|
 | Photo before, after | Left, Right | ← → | Click near the left or right edge |
 | Ten photos back or ahead | LB, RB | Page Up, Page Down | |
-| Start, stop the slideshow | A | Enter | |
+| Start, stop the slideshow; play a video | A | Enter | |
 | Favorite | X | S | |
 | First, last photo | | Home, End | |
 | Zoom out, in | LT, RT | `-`, `+` | Wheel |
@@ -68,4 +75,4 @@ A build from source also gives you the viewer as a program of its own:
 photo-viewer [options] <file or folder>...
 ```
 
-A folder stands for all photos in it. A single file is shown with those beside it. `--slideshow` starts one, `--decorated` puts photos in frames, and `--windowed` opens a window instead of the full screen.
+A folder stands for all photos in it. A single file is shown with those beside it. Videos are left out. `--slideshow` starts one, `--decorated` puts photos in frames, and `--windowed` opens a window instead of the full screen.

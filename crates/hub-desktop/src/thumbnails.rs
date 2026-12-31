@@ -16,8 +16,7 @@ use hub_core::{ContentKind, ItemId};
 use hub_display::images::artwork::Artwork;
 use hub_library::photos::Photo;
 use hub_pipe::photo::{self, Made, Wanted};
-use hub_players::photo::PhotoViewer;
-use hub_traits::{Report, Running, Supervisor};
+use hub_traits::{LaunchPlan, Report, Running, Supervisor};
 
 use crate::handoff::reporter;
 
@@ -94,7 +93,8 @@ pub fn remove_outdated(folder: &Path, found: &[Photo], gone: &[PathBuf]) {
 pub struct Thumbnails {
     artwork: Rc<Artwork>,
     supervisor: Rc<dyn Supervisor>,
-    viewer: PhotoViewer,
+    /// How to start what makes them.
+    plan: LaunchPlan,
     folder: PathBuf,
     state: RefCell<State>,
     timer: slint::Timer,
@@ -177,18 +177,18 @@ impl State {
 }
 
 impl Thumbnails {
-    /// None yet. `viewer`, started by `supervisor`, makes those that `artwork` asks for in
+    /// None yet. The photo-viewer, started by `supervisor` as `plan` says, makes those that `artwork` asks for in
     /// `folder`.
     pub fn new(
         artwork: Rc<Artwork>,
         supervisor: Rc<dyn Supervisor>,
-        viewer: PhotoViewer,
+        plan: LaunchPlan,
         folder: PathBuf,
     ) -> Rc<Self> {
         let thumbnails = Rc::new_cyclic(|this: &Weak<Self>| Self {
             artwork,
             supervisor,
-            viewer,
+            plan,
             folder,
             state: RefCell::default(),
             timer: slint::Timer::default(),
@@ -332,8 +332,7 @@ impl Thumbnails {
                 tracing::error!(%error, dir = %self.folder.display(), "no place for small pictures");
             }
             let (report, reports) = reporter();
-            let plan = self.viewer.thumbnails_plan();
-            (self.supervisor.start(&plan, report), reports)
+            (self.supervisor.start(&self.plan, report), reports)
         });
         if let Some(line) = hub_pipe::line(&Wanted::Want { photos }) {
             running.say(line);

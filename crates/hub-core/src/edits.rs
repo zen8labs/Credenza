@@ -595,6 +595,7 @@ mod tests {
             ContentKind::Photo => ItemDetails::Photo {
                 album: None,
                 taken: None,
+                is_clip: false,
             },
         }
     }

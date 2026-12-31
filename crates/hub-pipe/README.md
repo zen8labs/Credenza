@@ -78,6 +78,7 @@ The `track` of a `status` is not there if nothing plays. It has `title`, `artist
 | Program | `showing` | `path` | Another photo shows |
 | Program | `slideshow` | `on` | A slideshow runs, or does not any more |
 | Program | `marked` | `path`, `on` | The user made this photo a favorite, or it is none any more |
+| Program | `play` | `path`, `order` | This video is to be played, for which the program ends. `order` is there if a slideshow came to it: the places in which that has its photos, or nothing if it is their own order |
 
 Which photos there are is in the file after `--list`, as `photos`, their absolute paths in order, and `start`, the
 place of the one to begin with, counted from 0. `favorites` has the places of those; without it, there are none to show
@@ -85,6 +86,14 @@ or change:
 
 ```json
 {"photos":["/photos/1.jpg","/photos/2.jpg"],"start":1,"favorites":[0]}
+```
+
+Videos among them are in `clips`, each with its place and a small picture of it, which need not be there. `broken` has the
+places of those that a slideshow leaves out. After a video was played, the viewer starts again with `after`, the `order` that
+came with `play`, and a slideshow goes on behind `start`:
+
+```json
+{"photos":["/photos/1.jpg","/photos/2.mp4"],"start":1,"clips":[[1,"/small/2.jpg"]],"broken":[],"after":[]}
 ```
 
 `photo-viewer formats` writes what the names of photos end in that it can show on this machine, as a list in JSON.
