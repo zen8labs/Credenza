@@ -53,7 +53,7 @@ Download and install the file again with the same commands. Your library, settin
 flatpak uninstall io.github.magiskboy.Credenza
 ```
 
-Add `--delete-data` to also delete settings, saves, save states, BIOS files and installed emulators. Your own folders with games, videos, music and comics are never touched.
+Add `--delete-data` to also delete settings, saves, save states, BIOS files and installed emulators. Your own folders with games, videos, music, comics and photos are never touched.
 
 ## From source
 

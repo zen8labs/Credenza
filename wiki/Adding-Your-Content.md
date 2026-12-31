@@ -5,6 +5,7 @@ Credenza never moves, renames or edits your files. It recognizes them by folder 
 - [Movies and shows](#movies-and-shows)
 - [Music](#music)
 - [Comics](#comics)
+- [Photos](#photos)
 
 ## Choosing folders
 
@@ -101,5 +102,14 @@ Comics/
 
 - Metadata comes from the `ComicInfo.xml` in the file, then from the file name. A file without a series in its name belongs to the series its folder is named after.
 - The first page is the cover. An image with the name of the comic, or `cover`, `folder` or `poster` for the whole folder, takes its place.
+
+## Photos
+
+Credenza shows `.jpg`, `.jpeg`, `.jpe`, `.png` and `.webp` files. Every folder is an album, with the name of the folder.
+
+- The date a photo was taken is read from the photo itself, otherwise from its name.
+- Hidden folders and the small copies that a NAS makes are left out. So are the [screenshots](Captures) of Credenza, which have a tab of their own.
+
+See [Photos](Photos#albums).
 
 **See also:** [Collections and Metadata](Collections-and-Metadata) for covers and descriptions of consoles, shows, artists and albums.

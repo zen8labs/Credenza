@@ -5,7 +5,7 @@
   <img src="./assets/logo/lockup-light.svg" alt="Credenza" height="88">
 </picture>
 
-**Frontend mã nguồn mở cho game, phim, nhạc và truyện tranh trên TV, dành cho Linux**
+**Frontend mã nguồn mở cho game, phim, nhạc, truyện tranh và ảnh trên TV, dành cho Linux**
 
 [![CI](https://github.com/zen8labs/Credenza/actions/workflows/ci.yml/badge.svg)](https://github.com/zen8labs/Credenza/actions/workflows/ci.yml)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](./LICENSE)
@@ -17,7 +17,7 @@
 
 </div>
 
-Credenza biến một chiếc PC Linux thành máy giải trí cho mọi nội dung bạn có. Phần mềm quét các thư mục thành một thư viện duy nhất, duyệt bằng tay cầm, và mở từng nội dung bằng trình phát chuyên dụng: RetroArch và các giả lập độc lập, mpv, cùng trình nghe nhạc và trình đọc truyện của riêng dự án.
+Credenza biến một chiếc PC Linux thành máy giải trí cho mọi nội dung bạn có. Phần mềm quét các thư mục thành một thư viện duy nhất, duyệt bằng tay cầm, và mở từng nội dung bằng trình phát chuyên dụng: RetroArch và các giả lập độc lập, mpv, cùng trình nghe nhạc, trình đọc truyện và trình xem ảnh của riêng dự án.
 
 Nếu bạn đang dùng EmulationStation để chơi game và Kodi cho phần còn lại, Credenza gộp cả hai vào một giao diện.
 
@@ -26,7 +26,7 @@ Nếu bạn đang dùng EmulationStation để chơi game và Kodi cho phần c�
 - **38 hệ máy, cấu hình sẵn.** Đi kèm RetroArch với 28 core. Flycast, PCSX2, PPSSPP, RPCS3 và xemu được tải về và thiết lập ngay lần chạy đầu.
 - **Game PC.** Thêm bất kỳ chương trình Linux nào vào cạnh các ROM.
 - **Đọc metadata có sẵn.** `.nfo` của Kodi, `gamelist.xml` của EmulationStation, `ComicInfo.xml`, tag nhạc và lời bài hát `.lrc`. Tuỳ chọn tải thêm từ TMDB, TVmaze, MusicBrainz, RAWG, Comic Vine và libretro.
-- **Theme.** Có sẵn 12 theme, viết bằng [Slint](https://slint.dev), sửa file là thấy ngay.
+- **Theme.** Có sẵn 13 theme, viết bằng [Slint](https://slint.dev), sửa file là thấy ngay.
 - **Chế độ trang trí.** Game trên chiếc TV với vỏ hộp và tay cầm gốc bên cạnh, hoặc trên chính máy cầm tay, nút sáng lên khi bạn bấm; ánh sáng nền quanh video, đĩa than quay cùng lời bài hát chạy theo nhạc.
 - **Overlay trong game.** Điều khiển nhạc và trình duyệt web ngay trên nội dung đang chạy.
 - **Chụp và quay màn hình.** Ảnh và video H.264, bấm từ tay cầm, không cần OBS.
@@ -96,7 +96,7 @@ Toàn bộ hướng dẫn nằm trong [wiki](https://github.com/zen8labs/Credenz
 |---|---|
 | Bắt đầu | [Bắt đầu nhanh](https://github.com/zen8labs/Credenza/wiki/Quick-Start) · [Thêm nội dung](https://github.com/zen8labs/Credenza/wiki/Adding-Your-Content) · [Điều khiển](https://github.com/zen8labs/Credenza/wiki/Controls) |
 | Game | [Hệ máy hỗ trợ](https://github.com/zen8labs/Credenza/wiki/Supported-Systems) · [File BIOS](https://github.com/zen8labs/Credenza/wiki/BIOS-Files) · [Giả lập và cài đặt](https://github.com/zen8labs/Credenza/wiki/Emulators-and-Settings) · [Game PC](https://github.com/zen8labs/Credenza/wiki/PC-Games) |
-| Nội dung khác | [Video](https://github.com/zen8labs/Credenza/wiki/Video) · [Nhạc](https://github.com/zen8labs/Credenza/wiki/Music) · [Truyện](https://github.com/zen8labs/Credenza/wiki/Comics) |
+| Nội dung khác | [Video](https://github.com/zen8labs/Credenza/wiki/Video) · [Nhạc](https://github.com/zen8labs/Credenza/wiki/Music) · [Truyện](https://github.com/zen8labs/Credenza/wiki/Comics) · [Ảnh](https://github.com/zen8labs/Credenza/wiki/Photos) |
 | Tuỳ chỉnh | [Bộ sưu tập và metadata](https://github.com/zen8labs/Credenza/wiki/Collections-and-Metadata) · [Theme](https://github.com/zen8labs/Credenza/wiki/Themes) · [Tự làm theme](https://github.com/zen8labs/Credenza/wiki/Making-a-Theme) |
 | Nâng cao | [Dòng lệnh](https://github.com/zen8labs/Credenza/wiki/Command-Line) · [Image khởi động](https://github.com/zen8labs/Credenza/wiki/Bootable-Image) |
 | Trợ giúp | [Xử lý sự cố](https://github.com/zen8labs/Credenza/wiki/Troubleshooting) · [Hỏi đáp](https://github.com/zen8labs/Credenza/wiki/FAQ) |

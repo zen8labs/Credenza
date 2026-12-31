@@ -174,11 +174,12 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
   *Đạt khi* theme hỏng thì về theme mặc định, và `credenza theme new --content photos` chạy được.
 - [x] **2.5 Mở và quay về**, theo 4.4. Nhạc nền không ngắt.
   *Đạt khi* mở từ album, bộ sưu tập, tìm kiếm và yêu thích đều đi đúng thứ tự, và về đúng ảnh vừa xem.
-- [ ] **2.6 Cài đặt và dòng lệnh.** Thư mục ảnh, nhạc nền của tab, tên trong `config.rs`, `credenza play <ảnh>`, thư mục `Photos` cho Captures.
+- [x] **2.6 Cài đặt và dòng lệnh.** Thư mục ảnh, nhạc nền của tab, tên trong `config.rs`, `credenza play <ảnh>`, thư mục `Photos` cho Captures.
   *Đạt khi* dữ liệu của bản hiện tại mở được mà không mất gì.
-- [ ] **2.7 Đóng gói.** Flatpak, RPM, image, `scripts/console.sh`, `scripts/vm`.
+- [x] **2.7 Đóng gói.** Flatpak, RPM, image, `scripts/console.sh`, `scripts/vm`.
   *Đạt khi* bản Flatpak dựng xong mở được ảnh.
-- [ ] **2.8 Tài liệu.** AGENT.md, ADR-0114 (loại thứ năm và `photo-viewer`), ADR-0115 (nhớ ngày chụp, ảnh thu nhỏ khi cần), `wiki/Photos.md` và các trang có nói tới bốn loại, hai README.
+  *Đã thử:* Flatpak trong máy ảo, trên một desktop nhỏ. Gói RPM dựng xong, có đủ chương trình. Bản image chưa dựng lại.
+- [x] **2.8 Tài liệu.** AGENT.md, ADR-0114 (loại thứ năm và `photo-viewer`), ADR-0115 (nhớ ngày chụp, ảnh thu nhỏ khi cần), `wiki/Photos.md` và các trang có nói tới bốn loại, hai README.
   *Đạt khi* `scripts/check-wiki.py` không báo lỗi.
 
 **Xong khi** trong máy ảo: mở Hub → Photos → album → ảnh → phóng → về đúng ô, ở cả hai chế độ, và bốn loại cũ vẫn chạy như trước.

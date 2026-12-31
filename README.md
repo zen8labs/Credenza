@@ -5,7 +5,7 @@
   <img src="./assets/logo/lockup-light.svg" alt="Credenza" height="88">
 </picture>
 
-**An open source couch frontend for games, movies, music and comics on Linux**
+**An open source couch frontend for games, movies, music, comics and photos on Linux**
 
 [![CI](https://github.com/zen8labs/Credenza/actions/workflows/ci.yml/badge.svg)](https://github.com/zen8labs/Credenza/actions/workflows/ci.yml)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](./LICENSE)
@@ -17,7 +17,7 @@
 
 </div>
 
-Credenza turns a Linux PC into a console for everything you own. It scans your folders into one library that you browse with a gamepad, and launches each item in a dedicated player: RetroArch and standalone emulators, mpv, and its own music player and comic reader.
+Credenza turns a Linux PC into a console for everything you own. It scans your folders into one library that you browse with a gamepad, and launches each item in a dedicated player: RetroArch and standalone emulators, mpv, and its own music player, comic reader and photo viewer.
 
 If you use EmulationStation for games and Kodi for the rest, Credenza is one interface for both.
 
@@ -26,7 +26,7 @@ If you use EmulationStation for games and Kodi for the rest, Credenza is one int
 - **38 consoles, preconfigured.** Ships its own RetroArch with 28 cores. Flycast, PCSX2, PPSSPP, RPCS3 and xemu are downloaded and configured on first launch.
 - **PC games.** Add any Linux executable next to your ROMs.
 - **Reads the metadata you have.** Kodi `.nfo`, EmulationStation `gamelist.xml`, `ComicInfo.xml`, audio tags and `.lrc` lyrics. Optional scraping from TMDB, TVmaze, MusicBrainz, RAWG, Comic Vine and libretro.
-- **Themes.** 12 built in. Written in [Slint](https://slint.dev), with live reload.
+- **Themes.** 13 built in. Written in [Slint](https://slint.dev), with live reload.
 - **Decorated mode.** Games on a television with their box and original gamepad beside it, or on the handheld itself, with buttons that light up as you press them; ambient light around videos, a spinning record with synced lyrics.
 - **In-game overlay.** Music controls and a web browser over anything that is running.
 - **Capture.** Screenshots and H.264 recording from the gamepad, no OBS needed.
@@ -96,7 +96,7 @@ The [wiki](https://github.com/zen8labs/Credenza/wiki) has all guides.
 |---|---|
 | Getting started | [Quick start](https://github.com/zen8labs/Credenza/wiki/Quick-Start) · [Adding your content](https://github.com/zen8labs/Credenza/wiki/Adding-Your-Content) · [Controls](https://github.com/zen8labs/Credenza/wiki/Controls) |
 | Games | [Supported systems](https://github.com/zen8labs/Credenza/wiki/Supported-Systems) · [BIOS files](https://github.com/zen8labs/Credenza/wiki/BIOS-Files) · [Emulators and settings](https://github.com/zen8labs/Credenza/wiki/Emulators-and-Settings) · [PC games](https://github.com/zen8labs/Credenza/wiki/PC-Games) |
-| Media | [Video](https://github.com/zen8labs/Credenza/wiki/Video) · [Music](https://github.com/zen8labs/Credenza/wiki/Music) · [Comics](https://github.com/zen8labs/Credenza/wiki/Comics) |
+| Media | [Video](https://github.com/zen8labs/Credenza/wiki/Video) · [Music](https://github.com/zen8labs/Credenza/wiki/Music) · [Comics](https://github.com/zen8labs/Credenza/wiki/Comics) · [Photos](https://github.com/zen8labs/Credenza/wiki/Photos) |
 | Customizing | [Collections and metadata](https://github.com/zen8labs/Credenza/wiki/Collections-and-Metadata) · [Themes](https://github.com/zen8labs/Credenza/wiki/Themes) · [Making a theme](https://github.com/zen8labs/Credenza/wiki/Making-a-Theme) |
 | Advanced | [Command line](https://github.com/zen8labs/Credenza/wiki/Command-Line) · [Bootable image](https://github.com/zen8labs/Credenza/wiki/Bootable-Image) |
 | Help | [Troubleshooting](https://github.com/zen8labs/Credenza/wiki/Troubleshooting) · [FAQ](https://github.com/zen8labs/Credenza/wiki/FAQ) |

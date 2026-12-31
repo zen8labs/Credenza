@@ -26,12 +26,12 @@ invariants", **stop and ask** instead of complying.
 **Credenza**, which the code and these documents call **Hub** for short (ADR-0070). Whatever a user can
 see says Credenza.
 
-A unified entertainment **launcher** in Rust for retro gaming, video, music and
-comics, built controller-first for a 10-foot UI. Its job is to **browse a content
-library and hand off to the right player**. **All four content types run as
+A unified entertainment **launcher** in Rust for retro gaming, video, music,
+comics and photos, built controller-first for a 10-foot UI. Its job is to **browse a content
+library and hand off to the right player**. **All five content types run as
 external child processes (ADR-0014):** games → external **RetroArch**, video →
 external **mpv** (third-party); music → a first-party **music-player**, comics → a
-first-party **comic-reader** (apps we ship in this workspace but run as
+first-party **comic-reader**, photos → a first-party **photo-viewer** (apps we ship in this workspace but run as
 independent processes, launched like RetroArch/mpv). Hub renders no content
 itself. Target: Linux amd64, released as a Flatpak for Bazzite (ADR-0043), and as an
 image of a whole machine that boots straight into it, without a desktop (ADR-0098,
@@ -50,7 +50,7 @@ These are project laws. Do not violate them without explicit human approval.
    no content. Games → external **RetroArch**, in a build that comes with Hub and that Hub
    configures, or an emulator that Hub installed or the user added; a game for the PC is a program that
    the user added, and is run directly (ADR-0079, ADR-0089); video → external **mpv** (third-party); music → first-party **music-player**, comics → first-party
-   **comic-reader** — all launched and supervised as child processes. So is the first-party **file-explorer**, a
+   **comic-reader**, photos → first-party **photo-viewer** (ADR-0114) — all launched and supervised as child processes. So is the first-party **file-explorer**, a
    tool for the files of the user and no type of content (ADR-0074), and the third-party **Chromium** that Hub
    installs, a tool for the web (ADR-0083). Without a desktop, Hub is the session of the machine
    (ADR-0092): it sets up keyboard, mouse, gamepads, sound, network, Bluetooth and the display through the
@@ -77,13 +77,15 @@ These are project laws. Do not violate them without explicit human approval.
    the window of Hub, and the finished frames of a player where Hub says, with Hub's own windows around and over them. Hub reads there which buttons are
    pressed, to show them, and keeps none. The compositor neither emulates nor decodes. Nothing is
    injected into a player, and no button is kept from one that runs. (ADR-0012, ADR-0014)
-3. **No in-app content engines.** Hub decodes and renders no content: comics and
-   music run in the **first-party standalone apps** (`comic-reader`,
-   `music-player`), launched and supervised like any external player. Hub keeps
+3. **No in-app content engines.** Hub decodes and renders no content: comics,
+   music and photos run in the **first-party standalone apps** (`comic-reader`,
+   `music-player`, `photo-viewer`), launched and supervised like any external player. Hub keeps
    only a small UI-sound path, and shows **artwork**: image files (covers,
    backdrops) that describe content and are part of the UI (ADR-0018). Pages of a
    comic and pictures inside a media file are content. The cover of a comic is its first page,
    which the `comic-reader` writes to an image file; Hub opens no comic for it (ADR-0036).
+   The same goes for photos: the `photo-viewer` makes the small pictures of them that Hub shows, and Hub
+   itself only reads when they were taken (ADR-0115).
    Pictures of the screen are image files as well, which Hub shows like artwork (ADR-0042). Hub
    records its screen, whatever shows on it, with `hub-recorder`, which has the frames from the `hub-compositor` and asks
    nobody else (ADR-0091); videos of it play in mpv, and
@@ -117,7 +119,7 @@ These are project laws. Do not violate them without explicit human approval.
    log messages, doc comments, and test names are in English. (ADR-0009)
    (The `mindset` skill is the maintainer's own asset and stays as authored. Texts of
    the interface go in `hub-core/src/language/`, one file per language, and nowhere
-   else: ADR-0026. The `comic-reader`, the `music-player` and the `file-explorer` have their own in `src/texts.rs`.)
+   else: ADR-0026. The `comic-reader`, the `music-player`, the `photo-viewer` and the `file-explorer` have their own in `src/texts.rs`.)
 
 ## Tech stack (pinned direction)
 
@@ -132,10 +134,11 @@ These are project laws. Do not violate them without explicit human approval.
 | Video          | **External mpv** (child process), with a Lua script for the controls (ADR-0039, ADR-0040) |
 | Comics         | **First-party external app** `comic-reader`: `zip`, `image` (JPEG, PNG, WebP), `fast_image_resize`; its interface is compiled in with `slint-build`; launched & supervised like a player (ADR-0014, ADR-0036) |
 | Music          | **First-party external app** `music-player`: GStreamer (`gstreamer`, `playbin3`), `realfft` and `hub-shader` for what moves with the music, `lofty` for tags, `zbus` for MPRIS, which is for the desktop and not for Hub (ADR-0076); goes on in the background; launched & supervised like a player (ADR-0014, ADR-0038) |
+| Photos         | **First-party external app** `photo-viewer`: `image` (JPEG, PNG, WebP), `moxcms` for colors, `kamadak-exif`; makes the small pictures as well; its interface is compiled in with `slint-build`; launched & supervised like a player (ADR-0114) |
 | Files          | **First-party external app** `file-explorer`: `std::fs` on a thread, `gio` for the trash and for opening files; its interface is compiled in with `slint-build`; launched & supervised like a player (ADR-0074) |
 | Browser        | **External Chromium** (child process): the newest ungoogled-chromium, which `hub-browser` finds, installs, updates and opens, checked by the SHA-256 that GitHub has (ADR-0083) |
-| Programs of ours | `hub-pipe`: lines of JSON-RPC 2.0 over the standard input and output of what Hub starts, described once for both sides; for the `comic-reader`, the `music-player`, the `file-explorer` and the `hub-compositor` (ADR-0075, ADR-0076, ADR-0088, `crates/hub-pipe/README.md`) |
-| Library scan   | `hub-library`: `lofty` (audio tags), `quick-xml`, `zip`, `serde_json`; one background thread, no cache (ADR-0017) |
+| Programs of ours | `hub-pipe`: lines of JSON-RPC 2.0 over the standard input and output of what Hub starts, described once for both sides; for the `comic-reader`, the `music-player`, the `photo-viewer`, the `file-explorer` and the `hub-compositor` (ADR-0075, ADR-0076, ADR-0088, `crates/hub-pipe/README.md`) |
+| Library scan   | `hub-library`: `lofty` (audio tags), `quick-xml`, `zip`, `serde_json`, `kamadak-exif`; one background thread, no cache (ADR-0017) but for the dates of photos (ADR-0115) |
 | Storage        | One data folder (`CREDENZA_DATA_DIR`, or the platform's default) with one SQLite database, `hub-store` on `rusqlite` (ADR-0029) |
 | Artwork        | `image` (JPEG/PNG, the decoder Slint uses): decoded and scaled on worker threads, bounded in-memory cache (ADR-0018) |
 | Online metadata | `hub-metadata`, off by default: libretro database and thumbnails, MusicBrainz + Cover Art Archive, TVmaze, TMDB, Comic Vine, RAWG (ratings of games); blocking `ureq` on background threads, answers kept in the database (ADR-0018, ADR-0024) |
@@ -241,10 +244,10 @@ Priority when principles clash: **Correct & Safe → Clear → Simple → Fast.*
 ## Do not
 
 - Embed, wrap, or reimplement a player — hand off to external players (RetroArch,
-  mpv, and the first-party `music-player`/`comic-reader`). (ADR-0012, ADR-0014)
+  mpv, and the first-party `music-player`/`comic-reader`/`photo-viewer`). (ADR-0012, ADR-0014)
 - Draw the UI with a compositor of our own or depend on the `wgpu` crate directly — Slint
   presents the UI. The `hub-compositor` draws nothing of it: it places windows. (ADR-0012, ADR-0088, ADR-0091)
-- Render or decode content inside the Hub process — comics and music run in the
+- Render or decode content inside the Hub process — comics, music and photos run in the
   first-party external apps; hand off and supervise. (ADR-0014)
 - Run audio decode/mix on async tasks instead of dedicated threads.
 - Hard-code UI layout/theme in Rust that belongs in a `.slint`/theme asset.

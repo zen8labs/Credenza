@@ -1,4 +1,4 @@
-Credenza is an open source couch frontend for Linux. It scans your folders into one library of games, movies, music and comics, lets you browse it with a gamepad, and opens each item in a dedicated player.
+Credenza is an open source couch frontend for Linux. It scans your folders into one library of games, movies, music, comics and photos, lets you browse it with a gamepad, and opens each item in a dedicated player.
 
 ![The video library in Credenza](images/library.webp)
 
@@ -19,9 +19,9 @@ Credenza is an open source couch frontend for Linux. It scans your folders into 
 - [Emulators and Settings](Emulators-and-Settings): RetroArch, standalone emulators, filters, resolution, save states
 - [PC Games](PC-Games): Linux games next to your ROMs
 
-## Video, music and comics
+## Video, music, comics and photos
 
-- [Video](Video), [Music](Music) and [Comics](Comics): controls and options of each player
+- [Video](Video), [Music](Music), [Comics](Comics) and [Photos](Photos): controls and options of each player
 
 ## Make it yours
 

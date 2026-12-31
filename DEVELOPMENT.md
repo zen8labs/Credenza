@@ -839,14 +839,25 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   [`wiki/Comics.md`](./wiki/Comics.md).
 - **0053 — Pages glide with every frame.** Pictures are cut into bands with an alpha channel, as a whole page took longer than a frame
   to get to the graphics card.
-- **0114 — Photos are shown by a program of our own, the `photo-viewer`.** It works without Hub, with files and folders. Hub opens no photo, as with
+- **0114 — Photos are the fifth type of content, shown by a program of our own, the `photo-viewer`.** It works without Hub, with files and folders. Hub opens no photo, as with
   comics (ADR-0018): the same program makes the small pictures that Hub shows, `photo-viewer thumbnails`, for as long as it is asked to (`hub-pipe`).
   - *Not mpv or the `comic-reader`:* mpv decodes a photo when it is asked for, so none is there at once, and gets no colors of phones right by itself; pages have
     another order, other zooms and a place to remember.
   - *What is ready:* the photo that shows, the two after it and the one before, each as large as the screen. Zoomed in, there is one more picture of the part in
     view. So memory depends on the screen: with photos of 48 megapixels it had 460 MB at most.
   - *Colors:* those of the ICC profile in the file become those of sRGB (`moxcms`). Phones write Display P3, which looks pale without that.
+  - *In Hub:* a folder is an album. A photo opens with all that are listed around it, in that order, and Hub goes along with the one that shows, so that the user
+    comes back to it. The list goes in a file, as 20,000 paths are too long for arguments. Which photos were seen is private and not kept. See [`wiki/Photos.md`](./wiki/Photos.md).
   - *Left alone:* files are only read, a photo that is turned is not when the viewer is opened again, and where a photo was taken is not read.
+- **0115 — When photos were taken is remembered, and their small pictures are made when they are in view.** A flat list that is scanned at every start (ADR-0017)
+  is fine for photos, but opening 20,000 of them for their dates is not. So the database has the date of each, with the size and time of change that the file had; it
+  is a cache, and may be deleted.
+  - *At first* the date in the name counts, or when the file was changed. After the scan, the new ones are read in the background, and taken in 5,000 at a time.
+  - *Small pictures*, 480 pixels on the short side, are in the data folder. `photo-viewer thumbnails` makes those in view first, stops while a game or video runs, and what no photo has
+    any more is deleted. *Not all at the start*, as with comics: most would be made for nobody.
+  - *Kept if a folder is empty*, as a disk that is not connected looks the same.
+  - *Measured in the virtual machine* with 20,000 photos: the start takes 0.03 s longer, and 0.3 s the first time; all dates are there after 3 s; the first screen of photos
+    of 12 megapixels is complete after 1 s.
 - **0074 — The `file-explorer` is a tool, not a fifth type.** Nothing is overwritten, what is replaced goes to the trash, and a copy has a
   hidden name until it is complete. The Flatpak may therefore write wherever the user may. See
   [`wiki/Files.md`](./wiki/Files.md).

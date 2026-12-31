@@ -10,6 +10,7 @@ Credenza scans these folders if they exist:
 | Video | Your Videos folder |
 | Music | Your Music folder |
 | Comics | `~/Comics`, `~/Documents/Comics` |
+| Photos | Your Pictures folder |
 
 Games go in **one folder per console**, such as `~/ROMs/snes` or `~/ROMs/ps2`. See [Supported Systems](Supported-Systems) for all folder names.
 

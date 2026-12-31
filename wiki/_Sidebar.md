@@ -16,6 +16,7 @@
 - [Video](Video)
 - [Music](Music)
 - [Comics](Comics)
+- [Photos](Photos)
 
 **Using Credenza**
 - [Collections and Metadata](Collections-and-Metadata)

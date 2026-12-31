@@ -1,10 +1,10 @@
 ### Is Credenza a media center, an emulator or a launcher?
 
-A launcher. It shows your library, and hands each item to a player: RetroArch and other emulators for games, mpv for video, and its own programs for music and comics.
+A launcher. It shows your library, and hands each item to a player: RetroArch and other emulators for games, mpv for video, and its own programs for music, comics and photos.
 
 ### How is it different from EmulationStation, Kodi or Playnite?
 
-EmulationStation is for games, Kodi mainly for video and music, and Playnite for PC games on Windows. Credenza has one library for console games, videos, music and comics, and works on Linux. It reads the metadata files of EmulationStation and Kodi, so you can try it next to them.
+EmulationStation is for games, Kodi mainly for video and music, and Playnite for PC games on Windows. Credenza has one library for console games, videos, music, comics and photos, and works on Linux. It reads the metadata files of EmulationStation and Kodi, so you can try it next to them.
 
 ### Does it come with games?
 

@@ -6,7 +6,7 @@
 
 ## Kinds of collections
 
-Credenza makes a collection for each console, show, artist, album, comic series and playlist, one for all movies, and one for the favorites on each tab. You can add your own, and mix all types of content in them.
+Credenza makes a collection for each console, show, artist, album, comic series, playlist and folder of photos, one for all movies, and one for the favorites on each tab. You can add your own, and mix all types of content in them.
 
 ![Consoles on the home screen](images/consoles.webp)
 

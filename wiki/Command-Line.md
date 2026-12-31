@@ -25,7 +25,7 @@ alias credenza='flatpak run io.github.magiskboy.Credenza'
 | | |
 |---|---|
 | `credenza` | Start Credenza |
-| `credenza open <tab>` | Open a tab: `home`, `games`, `video`, `music`, `comics`, `captures`, `settings` |
+| `credenza open <tab>` | Open a tab: `home`, `games`, `video`, `music`, `comics`, `photos`, `captures`, `settings` |
 | `credenza play <file>` | Play a file of the library |
 | `credenza play <file> --wait` | The same, and return when it is over |
 | `credenza scan` | Scan the library, and return when it is done |
@@ -109,9 +109,9 @@ These can only be changed in Credenza: settings of single games and collections,
 | `mouse.scroll` | `50`, `75`, `100`, `150`, `200` |
 | `mouse.acceleration`, `.natural`, `.left-handed` | `on`, `off` |
 | `gamepads.vibration` | `off`, `light`, `medium`, `strong` |
-| `background-music.everywhere`, `.games`, `.video`, `.comics` | `default`, `off`, or a file |
-| `folders.games`, `.video`, `.music`, `.comics`, `.playlists`, `.thumbnails` | One or more folders, or `none` |
-| `theme.games`, `.video`, `.music`, `.comics` | The folder name of a theme |
+| `background-music.everywhere`, `.games`, `.video`, `.comics`, `.photos` | `default`, `off`, or a file |
+| `folders.games`, `.video`, `.music`, `.comics`, `.photos`, `.playlists`, `.thumbnails` | One or more folders, or `none` |
+| `theme.games`, `.video`, `.music`, `.comics`, `.photos` | The folder name of a theme |
 | `key.tmdb`, `key.comicvine`, `key.rawg` | Read from the input |
 | `games.scale` | `1`, `2`, `4`, `6`, `8` |
 | `games.antialiasing` | `0`, `2`, `4` |

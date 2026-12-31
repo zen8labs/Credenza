@@ -35,7 +35,7 @@ Press **Guide** while something is running. On a keyboard, turn on **Settings â€
 | **Full screen** / **Decorated** | Switch the mode |
 | **Filter** | Switch to the next [filter](Emulators-and-Settings#filters), for games and videos. The overlay stays open |
 | **Browser** | Open a web browser, for a guide or a video |
-| **Quit** | End the game, video, comic or music |
+| **Quit** | End the game, video, comic, photos or music |
 | Music controls | Previous, play or pause, next. Shown if music is loaded |
 
 Games and videos pause while it is open; music goes on.

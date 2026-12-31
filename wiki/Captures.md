@@ -1,4 +1,4 @@
-Credenza takes screenshots and records videos of everything on its screen: its own interface, games, videos, comics and music. No other program is needed.
+Credenza takes screenshots and records videos of everything on its screen: its own interface, games, videos, comics, photos and music. No other program is needed.
 
 | Gamepad | |
 |---|---|

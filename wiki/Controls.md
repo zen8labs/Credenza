@@ -29,7 +29,7 @@ While you type, X deletes a letter and Start is **Done**.
 
 ## While something is running
 
-These work over every game, video, comic and music player:
+These work over every game, video, comic, photo and music player:
 
 | Gamepad | |
 |---|---|
@@ -42,7 +42,7 @@ On a keyboard, Shift+Tab opens the overlay once **Settings › Interface › Ove
 
 If a player does not react, it is ended by force after about ten seconds.
 
-The players have their own controls: [Video](Video#controls), [Music](Music#controls), [Comics](Comics#controls), [Files](Files#controls).
+The players have their own controls: [Video](Video#controls), [Music](Music#controls), [Comics](Comics#controls), [Photos](Photos#controls), [Files](Files#controls).
 
 ## In RetroArch games
 
