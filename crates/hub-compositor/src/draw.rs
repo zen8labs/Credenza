@@ -107,8 +107,8 @@ impl Screen {
             // What was there stays. The window opens with the first frame of Hub.
             return;
         }
-        let glows = self.glows();
-        if glows {
+        let light = self.light();
+        if light.is_some() {
             self.shine();
         }
         let size = self.backend.size();
@@ -131,8 +131,8 @@ impl Screen {
             }
             elements.extend(drawn.into_iter().map(Element::Window));
         }
-        if let Some(Some(glow)) = self.glow.as_ref().filter(|_| glows) {
-            elements.push(Element::Shader(glow.element(renderer, size)));
+        if let (Some(Some(glow)), Some(light)) = (&self.glow, light) {
+            elements.push(Element::Shader(glow.element(renderer, size, light)));
         }
         if let Some(at) = self.pointer.arrow_at().filter(|_| !draws_pointer) {
             match self.arrow.element(renderer, at, size.h) {
@@ -287,7 +287,7 @@ impl Screen {
         let Some(glow) = glow else { return };
         let size = Glow::size();
         let whole = Rectangle::from_size((size.w, size.h).into());
-        let at = Fitted::new(frame, whole, false);
+        let at = Fitted::covering(frame, whole);
         let elements = elements_of(renderer, &window, at.origin, at.scale, Kind::Unspecified);
         let taken = if encoding_of(&window) == Encoding::Hdr {
             let hdr = match &mut self.hdr {

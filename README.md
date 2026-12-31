@@ -27,7 +27,7 @@ If you use EmulationStation for games and Kodi for the rest, Credenza is one int
 - **PC games.** Add any Linux executable next to your ROMs.
 - **Reads the metadata you have.** Kodi `.nfo`, EmulationStation `gamelist.xml`, `ComicInfo.xml`, audio tags and `.lrc` lyrics. Optional scraping from TMDB, TVmaze, MusicBrainz, RAWG, Comic Vine and libretro.
 - **Themes.** 12 built in. Written in [Slint](https://slint.dev), with live reload.
-- **Decorated mode.** Bezels that light up as you press buttons, ambient light around videos, a spinning record with synced lyrics.
+- **Decorated mode.** Games on a television with their box and original gamepad beside it, or on the handheld itself, with buttons that light up as you press them; ambient light around videos, a spinning record with synced lyrics.
 - **In-game overlay.** Music controls and a web browser over anything that is running.
 - **Capture.** Screenshots and H.264 recording from the gamepad, no OBS needed.
 - **Scriptable.** A [command line](https://github.com/zen8labs/Credenza/wiki/Command-Line) to launch, query and configure everything.
@@ -35,7 +35,7 @@ If you use EmulationStation for games and Kodi for the rest, Credenza is one int
 <table>
   <tr>
     <td><img src="./wiki/images/consoles.webp" alt="Consoles on the home screen"></td>
-    <td><img src="./wiki/images/game.webp" alt="A Game Boy Advance game in decorated mode"></td>
+    <td><img src="./wiki/images/game.webp" alt="A NES game in decorated mode"></td>
   </tr>
   <tr>
     <td><img src="./wiki/images/music.webp" alt="The music player with synced lyrics"></td>

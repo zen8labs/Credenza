@@ -5,6 +5,7 @@
 //! [`Drawing::HEIGHT`].
 
 mod atari;
+mod device;
 mod handhelds;
 mod nintendo;
 mod other;
@@ -18,6 +19,7 @@ use hub_traits::{Control, Way};
 
 use crate::system::System;
 
+pub use device::{Device, Pressed};
 pub use handhelds::Handheld;
 
 /// The gamepad of a console.

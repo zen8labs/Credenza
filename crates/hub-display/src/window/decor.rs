@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
 use hub_core::decor::{Area, Decor};
-use hub_core::{Drawing, System};
+use hub_core::{Device, Pressed, System};
 use hub_traits::Control;
 use serde::{Deserialize, Serialize};
 use slint::{Color, Image};
@@ -19,6 +19,8 @@ use crate::window::render::{model, shared};
 pub struct Shown {
     /// The console, by its label. Nothing around the game without one.
     pub system: Option<String>,
+    /// Where the game is on the sheet: how far from the left and from the top, how wide and how high.
+    pub area: [u16; 4],
     pub title: String,
     pub cover: Option<PathBuf>,
     /// How long it is being played.
@@ -74,10 +76,7 @@ impl DecorWindow {
         let before = self.shown.replace(shown);
         let shown = self.shown.borrow();
         let system = shown.system.as_deref().and_then(System::from_label);
-        let drawing = system.map(|system| match Decor::of(system) {
-            Decor::Handheld(handheld) => &handheld.drawing,
-            _ => Drawing::of(system),
-        });
+        let device = system.map(Device::of);
         if shown.video != before.video {
             self.show_video(shown.video.as_ref(), before.video.as_ref())?;
         }
@@ -86,8 +85,21 @@ impl DecorWindow {
             self.set("ground", Value::Brush(ground_of(&cover).into()))?;
             self.set("cover", Value::Image(cover))?;
         }
+        if shown.area != before.area {
+            let [x, y, width, height] = shown.area;
+            let area = Area {
+                x,
+                y,
+                width,
+                height,
+            };
+            for (name, part) in [("x", x), ("y", y), ("width", width), ("height", height)] {
+                self.set(&format!("game-{name}"), Value::Number(part.into()))?;
+            }
+            self.set("is-wide", Value::Bool(area.is_wide()))?;
+        }
         if shown.system != before.system {
-            let gamepad = drawing.map(Drawing::gamepad);
+            let gamepad = device.map(|device| device.svg());
             let gamepad = gamepad.and_then(|svg| Image::load_from_svg_data(svg.as_bytes()).ok());
             self.set("gamepad", Value::Image(gamepad.unwrap_or_default()))?;
             self.set("console", shared(shown.system.as_deref().unwrap_or("")))?;
@@ -114,9 +126,9 @@ impl DecorWindow {
         if (&shown.system, &shown.pressed) != (&before.system, &before.pressed) {
             let places = shown.pressed.iter();
             let places = places.filter_map(|place| Control::ALL.get(*place));
-            let outline = |place: &Control| drawing?.outline(*place);
-            let outlines = places.filter_map(outline).map(|path| shared(&path));
-            self.set("pressed", model(outlines.collect::<Vec<_>>().into_iter()))?;
+            let pressed = places.filter_map(|place| device?.pressed(*place));
+            let buttons = pressed.map(|pressed| button(&pressed));
+            self.set("pressed", model(buttons.collect::<Vec<_>>().into_iter()))?;
         }
         for (name, text, before) in [
             ("title-of-game", &shown.title, &before.title),
@@ -159,6 +171,23 @@ impl DecorWindow {
     }
 }
 
+/// What `decor.slint` calls a button.
+fn button(pressed: &Pressed) -> Value {
+    let number = |part: i16| Value::Number(part.into());
+    let color = |color: u32| Value::Brush(Color::from_argb_encoded(0xff00_0000 | color).into());
+    let fields = [
+        ("outline", shared(&pressed.outline)),
+        ("x", number(pressed.at.0)),
+        ("y", number(pressed.at.1)),
+        ("width", number(pressed.size.0)),
+        ("height", number(pressed.size.1)),
+        ("color", color(pressed.color)),
+        ("light", color(pressed.light)),
+    ];
+    let fields = fields.map(|(name, value)| (name.to_owned(), value));
+    Value::Struct(Struct::from_iter(fields))
+}
+
 fn load(path: &Path) -> Option<Image> {
     let picture = Image::load_from_path(path);
     picture
@@ -176,7 +205,6 @@ fn ground_of(cover: &Image) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use hub_core::Handheld;
     use slint_interpreter::Compiler;
 
     use super::*;
@@ -194,14 +222,11 @@ mod tests {
     }
 
     #[test]
-    fn every_gamepad_can_be_drawn() {
+    fn every_gamepad_and_handheld_can_be_drawn() {
         for system in System::ALL {
-            let handheld = Handheld::of(system).map(|handheld| &handheld.drawing);
-            for drawing in [Some(Drawing::of(system)), handheld].into_iter().flatten() {
-                let svg = drawing.gamepad();
-                let image = Image::load_from_svg_data(svg.as_bytes());
-                assert!(image.is_ok(), "{system:?}");
-            }
+            let svg = Device::of(system).svg();
+            let image = Image::load_from_svg_data(svg.as_bytes());
+            assert!(image.is_ok(), "{system:?}");
         }
     }
 }

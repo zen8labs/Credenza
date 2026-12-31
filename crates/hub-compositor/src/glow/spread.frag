@@ -26,8 +26,8 @@ uniform float tint;
 // How many pixels the texture has.
 uniform vec2 size;
 
-// How bright it is, so that white text can be read on it.
-const float BRIGHT = 0.45;
+// How bright it is.
+uniform float bright;
 
 vec4 at(vec2 place) {
     vec2 half_of_one = 0.5 / size;
@@ -56,5 +56,5 @@ void main() {
     // Dark colors that go over into each other would show steps. Without a sine: Mesa has none for the
     // large numbers there are in the corner of a screen, where it draws by the processor.
     float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
-    gl_FragColor = vec4(color * BRIGHT + noise / 255.0, 1.0) * alpha;
+    gl_FragColor = vec4(color * bright + noise / 255.0, 1.0) * alpha;
 }

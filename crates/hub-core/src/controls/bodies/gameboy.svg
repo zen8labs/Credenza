@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420">
   <path d="M263 6 H497 Q511 6 511 20 V340 Q511 400 451 400 H263 Q249 400 249 386 V20 Q249 6 263 6 Z" transform="translate(0 7)" fill="#1a2138"/>
-  <path d="M263 6 H497 Q511 6 511 20 V340 Q511 400 451 400 H263 Q249 400 249 386 V20 Q249 6 263 6 Z" fill="#323d60"/>
+  <path class="lit" d="M263 6 H497 Q511 6 511 20 V340 Q511 400 451 400 H263 Q249 400 249 386 V20 Q249 6 263 6 Z" fill="#323d60"/>
   <rect x="249" y="26" width="262" height="3" rx="0" fill="#2b3554"/>
   <path d="M280 42 H480 Q492 42 492 54 V166 Q492 200 458 200 H280 Q268 200 268 188 V54 Q268 42 280 42 Z" fill="#232c48"/>
   <rect x="311" y="56" width="138" height="124" rx="4" fill="#0d1221"/>
   <circle cx="290" cy="104" r="4" fill="#c4505f"/>
-  <path d="M292 222 h28 v26 h26 v28 h-26 v26 h-28 v-26 h-26 v-28 h26 Z" fill="#121829"/>
+  <path class="key" d="M292 222 h28 v26 h26 v28 h-26 v26 h-28 v-26 h-26 v-28 h26 Z" fill="#121829"/>
   <path d="M452 352 l-14 30" stroke="#2b3554" stroke-width="5" stroke-linecap="round" fill="none"/>
   <path d="M466 346 l-14 30" stroke="#2b3554" stroke-width="5" stroke-linecap="round" fill="none"/>
   <path d="M480 340 l-14 30" stroke="#2b3554" stroke-width="5" stroke-linecap="round" fill="none"/>

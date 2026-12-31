@@ -72,7 +72,9 @@ pub use browser::Browser;
 pub use captures::Capture;
 pub use collections::{CollectionChange, Collections, Contents, Member, Own, Playlist};
 pub use conditions::{Conditions, Status};
-pub use controls::{Assigned, Buttons, Drawing, Handheld, Keys, Spot, can_be_assigned};
+pub use controls::{
+    Assigned, Buttons, Device, Drawing, Handheld, Keys, Pressed, Spot, can_be_assigned,
+};
 pub use display::{Display, DisplayChoice, DisplayMode, DisplayRequest, Displays};
 pub use drivers::{Driver, DriverRequest, Drivers};
 pub use drives::{Drive, DriveNotice};

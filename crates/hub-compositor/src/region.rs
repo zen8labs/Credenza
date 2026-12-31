@@ -82,6 +82,19 @@ impl Fitted {
         let along = |own: i32, most: i32| f64::from(most) / f64::from(own.max(1));
         let scale = along(frame.size.w, area.size.w).min(along(frame.size.h, area.size.h));
         let scale = if never_larger { scale.min(1.0) } else { scale };
+        Self::centred(frame, area, scale)
+    }
+
+    /// What is as large as `frame` all over `area`, with its shape. Something of its edges is cut off on each
+    /// side, as old games leave them black.
+    pub fn covering(frame: Rectangle<i32, Logical>, area: Rectangle<i32, Logical>) -> Self {
+        const MORE: f64 = 1.1;
+        let along = |own: i32, most: i32| f64::from(most) / f64::from(own.max(1));
+        let scale = along(frame.size.w, area.size.w).max(along(frame.size.h, area.size.h));
+        Self::centred(frame, area, scale * MORE)
+    }
+
+    fn centred(frame: Rectangle<i32, Logical>, area: Rectangle<i32, Logical>, scale: f64) -> Self {
         let drawn = frame.size.to_f64().upscale(scale).to_i32_round::<i32>();
         let rest = area.size.to_point() - drawn.to_point();
         // A pixel that is drawn as one is to be on one.
@@ -130,6 +143,18 @@ impl Fitted {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_covers_an_area_leaves_nothing_of_it() {
+        let area = Rectangle::from_size((256, 144).into());
+        for size in [(720, 540), (912, 513), (432, 540), (1920, 800)] {
+            let frame = Rectangle::from_size(size.into());
+            let drawn = Fitted::covering(frame, area).area(frame);
+            assert!(drawn.loc.x < 0 && drawn.loc.y < 0, "{size:?} {drawn:?}");
+            let end = drawn.loc + drawn.size.to_point();
+            assert!(end.x > 256 && end.y > 144, "{size:?} {drawn:?}");
+        }
+    }
 
     /// Reads `x,y,width,height`.
     fn parse(text: &str) -> Option<Region> {

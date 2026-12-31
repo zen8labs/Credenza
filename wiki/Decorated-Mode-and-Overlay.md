@@ -2,16 +2,18 @@
 
 By default, everything plays on the full screen. In decorated mode it gets a part of the screen, and Credenza designs the rest to match.
 
-![A Game Boy Advance game in decorated mode](images/game.webp)
+![A NES game in decorated mode](images/game.webp)
 
 | | What is around it |
 |---|---|
-| Console games | The cover, the title and the original gamepad, whose buttons light up as you press them |
-| Handheld games | The handheld itself, with the game on its screen |
+| Console games | A television on a shelf, with the cover and the original gamepad beside it. The buttons light up as you press them, and the game lights up the wall. A game in 16:9 is on a flat television, any other on one with a tube |
+| Handheld games | The handheld itself, with the game on its screen and buttons that light up |
 | PC games | The title below |
 | Videos | Ambient light in the colors of the picture, the title, the time left and the next episodes |
 | Music | A spinning record, with the lyrics beside it |
 | Comics | The comics before and after it |
+
+![A Game Boy Advance game in decorated mode](images/handheld.webp)
 
 ![A video with ambient light](images/video-decorated.webp)
 

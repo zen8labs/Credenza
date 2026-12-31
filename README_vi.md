@@ -27,7 +27,7 @@ Nếu bạn đang dùng EmulationStation để chơi game và Kodi cho phần c�
 - **Game PC.** Thêm bất kỳ chương trình Linux nào vào cạnh các ROM.
 - **Đọc metadata có sẵn.** `.nfo` của Kodi, `gamelist.xml` của EmulationStation, `ComicInfo.xml`, tag nhạc và lời bài hát `.lrc`. Tuỳ chọn tải thêm từ TMDB, TVmaze, MusicBrainz, RAWG, Comic Vine và libretro.
 - **Theme.** Có sẵn 12 theme, viết bằng [Slint](https://slint.dev), sửa file là thấy ngay.
-- **Chế độ trang trí.** Khung máy sáng lên theo nút bạn bấm, ánh sáng nền quanh video, đĩa than quay cùng lời bài hát chạy theo nhạc.
+- **Chế độ trang trí.** Game trên chiếc TV với vỏ hộp và tay cầm gốc bên cạnh, hoặc trên chính máy cầm tay, nút sáng lên khi bạn bấm; ánh sáng nền quanh video, đĩa than quay cùng lời bài hát chạy theo nhạc.
 - **Overlay trong game.** Điều khiển nhạc và trình duyệt web ngay trên nội dung đang chạy.
 - **Chụp và quay màn hình.** Ảnh và video H.264, bấm từ tay cầm, không cần OBS.
 - **Tự động hoá.** [Dòng lệnh](https://github.com/zen8labs/Credenza/wiki/Command-Line) để mở nội dung, xem trạng thái và cấu hình mọi thứ.
@@ -35,7 +35,7 @@ Nếu bạn đang dùng EmulationStation để chơi game và Kodi cho phần c�
 <table>
   <tr>
     <td><img src="./wiki/images/consoles.webp" alt="Các hệ máy ở màn hình chính"></td>
-    <td><img src="./wiki/images/game.webp" alt="Game Boy Advance trong chế độ trang trí"></td>
+    <td><img src="./wiki/images/game.webp" alt="Game NES trong chế độ trang trí"></td>
   </tr>
   <tr>
     <td><img src="./wiki/images/music.webp" alt="Trình nghe nhạc với lời bài hát"></td>

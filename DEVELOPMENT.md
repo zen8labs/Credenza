@@ -456,8 +456,8 @@ changed it, and add a new number for a new decision. Numbers are never used agai
 - **0090 — Content is shown on the full screen or decorated** (`Mode` in `hub-core`). Decorated, it has a part of the screen, and Hub designs the rest for
   what it is. Full screen is what counts if nothing is set. *Display* sets it for a type, a console or collection, or an item; the overlay changes it at once,
   for that item. It takes the place of *Place on screen* from ADR-0088, whose values are still read.
-  - *Games are told apart by what they were played on* (`decor.rs` in `hub-core`), and not by the shape of their picture. For a console: the cover, the title and its gamepad
-    beside the game, with the buttons that are pressed. For the PC: the title below it. For a handheld: the handheld itself, as large as the screen, with the game on its screen.
+  - *Games are told apart by what they were played on* (`decor.rs` in `hub-core`), and not by the shape of their picture. For a console: a television, with the cover, the title and its gamepad
+    beside it (ADR-0113), and the buttons that are pressed. For the PC: the title below it. For a handheld: the handheld itself, as large as the screen, with the game on its screen.
   - *The handhelds are drawn anew* (`Handheld` in `hub-core`), as those of ADR-0065 have small screens. They have the colors of the real ones, and no name or logo of a maker.
   - *A game has the shape of its console*, or the one the user chose, so that there are no bars beside it.
   - *All is laid out on a sheet of 16:9*, as large as it can be in the middle of the screen, so that the game is where the drawing around it has room for it.
@@ -616,6 +616,18 @@ changed it, and add a new number for a new decision. Numbers are never used agai
     desktop: the setting, its trial running out and being kept; a film with HDR in full screen and decorated, with the overlay, with a recording, and with another console in between; usual films and those mixed with others in a playlist;
     a filter. What is behind a film is written as HDR only when it changes: done for each frame, it had half of the frames wait 25 ms instead of 13 where the processor draws. Now that is as long as without HDR. Games and films without HDR wait as long as before.
   - *Not tried:* any display with HDR. None was at hand, and the cards of virtual machines cannot. So neither what the kernel is told, nor 10 bits, nor how a television takes the change was ever seen, and nor was a real film.
+- **0113 — A decorated game for a console is on a television that stands on a shelf**, with its box beside it and the gamepad of the console before that. It changes how ADR-0090 looks, and not what is shown.
+  *Why:* a cover and a flat drawing on one color looked unfinished. The maintainer chose it from drawings of several, one of them without a television.
+  - *Two televisions* (`decor.rs` in `hub-core`): a flat one for what is 16:10 or wider, as on newer consoles or by *Aspect ratio*, and one with a tube for all else. Each is drawn around the place of the game
+    (`television.slint`), so it has its shape. A game in 4:3 is a little smaller than before, 540 lines of the sheet and not 600, and one in 16:9 larger, 513 and not 450.
+  - *The game shines on the wall and the shelf*, with the glow that videos have. That has two strengths now (`Light` in `hub-pipe`): `soft`, on which white text can be read, and `bright`, for games, where Hub makes it
+    darker below its text. The game is spread a little beyond the screen for it, as old games leave their edges black. A game for the PC still has the color of its cover around it.
+  - *Gamepads and handhelds look like things* (`Device` in `hub-core`): the drawings of ADR-0065 and ADR-0090 with the colors of the real ones, light from above and a shadow. Their files say which parts have which
+    light, by a class. There is no name or logo of a maker. *Settings › Controls* and the covers of consoles stay as they were.
+  - *A pressed button shines* in its own color, or in amber where a dark one on something light would not be seen.
+  - *Nothing moves by itself*, so nothing is drawn but with the frames of the game, as before.
+  - *Tried* in the virtual machine, without a desktop and in one, at 720 and 1080 lines: NES, Super Nintendo, Vectrex, Game Boy and Game Boy Advance, with buttons held, without a cover, with a long title, and going to the full screen
+    and back by the overlay. Every gamepad was looked at as a picture. *Not tried:* the other consoles while they play, and a graphics card, as the machine draws by the processor.
 - **0097 — Without a desktop, Hub restarts the computer and turns it off**, and leaves the console as it was. The question whether to leave Credenza has two more answers there, *Restart computer* and *Turn off computer*.
   *Why:* somebody with a gamepad has no other way, and a desktop has buttons of its own for it. No page and no key of their own, and no suspending.
   - *logind does it* (`power.rs`). The answers are only there if it says at the start that this user may do both without a password (`CanPowerOff`, `CanReboot`), as nobody would ask for one.

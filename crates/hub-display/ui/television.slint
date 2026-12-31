@@ -1,0 +1,237 @@
+// The television that a game for a console is on, and the shelf it stands on (ADR-0113). The game itself
+// is drawn over it by the compositor. All sizes are those of the sheet; see decor.slint.
+
+// A shadow on the shelf, or behind something.
+export component Shade inherits Image {
+    source: @image-url("shade.svg");
+    image-fit: fill;
+}
+
+// All over the window, as the shelf goes on where the sheet ends.
+export component Shelf inherits Rectangle {
+    in property <length> u;
+    // Where the back edge of the shelf is.
+    in property <length> edge;
+
+    // It is lit by the game, and dark where the text is. A game that is all black leaves something to see.
+    Rectangle {
+        height: root.edge;
+        y: 0px;
+        background: @linear-gradient(90deg, #1a22362e 0%, #1a22362e 42%, #0c101c99 68%, #0a0d17b8 100%);
+    }
+    // Something of the light goes through, as if it shone on the wood.
+    Rectangle {
+        y: root.edge;
+        height: root.height - root.edge;
+        background: @linear-gradient(90deg, #6a4a36bf 0%, #4a352bcc 60%, #33251fe6 100%);
+
+        Rectangle {
+            y: 0px;
+            height: 30 * root.u;
+            background: @linear-gradient(180deg, #00000080 0%, #00000000 100%);
+        }
+        Rectangle {
+            y: 0px;
+            height: 2 * root.u;
+            background: #ffe1c838;
+        }
+    }
+}
+
+// A block with light on its upper edge.
+component Block inherits Rectangle {
+    in property <length> u;
+    in property <brush> face;
+    in property <color> rim: #ffffff59;
+    in property <length> corner;
+
+    border-radius: root.corner;
+    background: @linear-gradient(180deg, root.rim 0%, #ffffff0a 12%, #00000066 100%);
+
+    Rectangle {
+        x: 1 * root.u;
+        y: 2 * root.u;
+        width: parent.width - 2 * root.u;
+        height: parent.height - 5 * root.u;
+        border-radius: max(0px, root.corner - 1 * root.u);
+        background: root.face;
+    }
+}
+
+component Lamp inherits Rectangle {
+    in property <length> u;
+    in property <length> size;
+    in property <color> shine;
+
+    Rectangle {
+        width: root.size * 4;
+        height: self.width;
+        background: @radial-gradient(circle, root.shine.with-alpha(0.6) 0%, root.shine.with-alpha(0.2) 30%, root.shine.with-alpha(0) 68%);
+        border-radius: self.width / 2;
+    }
+    Rectangle {
+        width: root.size;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.shine;
+    }
+}
+
+component Tube inherits Rectangle {
+    in property <length> u;
+    // How wide and high the game is.
+    in property <length> game-width;
+    in property <length> game-height;
+
+    // This is as large as the television without its feet, which is 48 and 34 around the game.
+    Shade {
+        x: 10 * root.u;
+        y: root.height - 26 * root.u;
+        width: root.width - 20 * root.u;
+        height: 64 * root.u;
+        opacity: 0.8;
+    }
+    for x in [76 * root.u, root.width - 166 * root.u]: Rectangle {
+        x: x;
+        y: root.height - 12 * root.u;
+        width: 90 * root.u;
+        height: 30 * root.u;
+        border-radius: 8 * root.u;
+        background: #0d0d10;
+    }
+    Block {
+        u: root.u;
+        corner: 30 * root.u;
+        face: @linear-gradient(180deg, #54555f 0%, #2f3038 45%, #1c1c21 100%);
+    }
+    Rectangle {
+        x: 28 * root.u;
+        y: 18 * root.u;
+        width: root.game-width + 40 * root.u;
+        height: root.game-height + 33 * root.u;
+        border-radius: 24 * root.u;
+        background: @linear-gradient(180deg, #00000099 0%, #ffffff24 100%);
+
+        Rectangle {
+            y: 0px;
+            height: parent.height - 1.5 * root.u;
+            border-radius: 24 * root.u;
+            background: @linear-gradient(180deg, #040406 0%, #0c0c10 8%, #17181d 100%);
+        }
+    }
+    for i in 16: Rectangle {
+        x: (48 + i * 11) * root.u;
+        y: root.height - 33 * root.u;
+        width: 5 * root.u;
+        height: 21 * root.u;
+        border-radius: 3 * root.u;
+        background: #0f0f13;
+    }
+    for x in [206 * root.u, 172 * root.u]: Rectangle {
+        x: root.width - x;
+        y: root.height - 34 * root.u;
+        width: 23 * root.u;
+        height: 23 * root.u;
+
+        Shade {
+            y: 2 * root.u;
+            width: parent.width + 8 * root.u;
+            height: parent.height + 8 * root.u;
+        }
+        Block {
+            u: root.u;
+            corner: self.width / 2;
+            face: @linear-gradient(180deg, #6a6b76 0%, #2a2b31 100%);
+        }
+    }
+    Lamp {
+        x: root.width - 66 * root.u;
+        y: root.height - 27 * root.u;
+        width: 10 * root.u;
+        height: 10 * root.u;
+        u: root.u;
+        size: 10 * root.u;
+        shine: #ff5a4e;
+    }
+}
+
+component Flat inherits Rectangle {
+    in property <length> u;
+
+    // This is as large as the television without its legs, which is 12 around the game and 22 below.
+    Shade {
+        x: 40 * root.u;
+        y: root.height + 58 * root.u;
+        width: root.width - 80 * root.u;
+        height: 48 * root.u;
+        opacity: 0.7;
+    }
+    for right in [false, true]: Path {
+        x: right ? root.width - 250 * root.u : 130 * root.u;
+        y: root.height - 4 * root.u;
+        width: 120 * root.u;
+        height: 88 * root.u;
+        viewbox-width: 120;
+        viewbox-height: 88;
+        commands: right ? "M52 0 H68 L104 82 Q104 86 100 86 H92 Q89 86 88 82 Z" : "M52 0 H68 L32 82 Q31 86 28 86 H20 Q16 86 16 82 Z";
+        fill: #17181c;
+    }
+    Rectangle {
+        // The shadow on the wall.
+        border-radius: 10 * root.u;
+        background: #101115;
+        drop-shadow-blur: 44 * root.u;
+        drop-shadow-offset-y: 20 * root.u;
+        drop-shadow-color: #00000099;
+    }
+    Block {
+        u: root.u;
+        corner: 10 * root.u;
+        face: @linear-gradient(180deg, #2c2d34 0%, #101115 100%);
+    }
+    Lamp {
+        x: root.width - 28 * root.u;
+        y: root.height - 15 * root.u;
+        width: 7 * root.u;
+        height: 7 * root.u;
+        u: root.u;
+        size: 7 * root.u;
+        shine: #e9f1ff;
+    }
+}
+
+export component Television inherits Rectangle {
+    in property <length> u;
+    in property <bool> is-wide;
+    in property <length> game-x;
+    in property <length> game-y;
+    in property <length> game-width;
+    in property <length> game-height;
+
+    if !root.is-wide: Rectangle {
+        x: root.game-x - 48 * root.u;
+        y: root.game-y - 34 * root.u;
+        width: root.game-width + 96 * root.u;
+        height: root.game-height + 92 * root.u;
+
+        Rectangle {
+            border-radius: 30 * root.u;
+            background: #1c1c21;
+            drop-shadow-blur: 40 * root.u;
+            drop-shadow-offset-y: 16 * root.u;
+            drop-shadow-color: #00000080;
+        }
+        Tube {
+            u: root.u;
+            game-width: root.game-width;
+            game-height: root.game-height;
+        }
+    }
+    if root.is-wide: Flat {
+        x: root.game-x - 12 * root.u;
+        y: root.game-y - 12 * root.u;
+        width: root.game-width + 24 * root.u;
+        height: root.game-height + 34 * root.u;
+        u: root.u;
+    }
+}

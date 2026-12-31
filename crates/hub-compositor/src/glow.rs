@@ -4,6 +4,7 @@
 //! each going over into the next. That is little work for any graphics card.
 
 use anyhow::{Result, anyhow};
+use hub_pipe::compositor::Light;
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::texture::TextureRenderElement;
@@ -36,7 +37,8 @@ impl Glow {
         let steps = [step(SIZES[0])?, step(SIZES[1])?, step(SIZES[2])?];
         let mut program = |shader: &str| {
             let size = UniformName::new("size", UniformType::_2f);
-            let program = renderer.compile_custom_texture_shader(shader, &[size]);
+            let bright = UniformName::new("bright", UniformType::_1f);
+            let program = renderer.compile_custom_texture_shader(shader, &[size, bright]);
             program.map_err(|error| anyhow!("the graphics card cannot do it: {error}"))
         };
         Ok(Self {
@@ -73,12 +75,17 @@ impl Glow {
         Ok(())
     }
 
-    /// It all over a screen of this `size`.
+    /// It all over a screen of this `size`, in this `light`.
     pub fn element(
         &self,
         renderer: &GlesRenderer,
         size: Size<i32, Physical>,
+        light: Light,
     ) -> TextureShaderElement {
+        let bright = match light {
+            Light::Soft => 0.45,
+            Light::Bright => 0.85,
+        };
         let screen = Rectangle::from_size(size);
         let spread = &self.spread;
         whole(
@@ -87,7 +94,7 @@ impl Glow {
             SIZES[2],
             screen,
             spread,
-            Vec::new(),
+            vec![Uniform::new("bright", bright)],
         )
     }
 }

@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
   <path d="M150 14 H1130 A30 30 0 0 1 1160 44 V336 A14 14 0 0 1 1146 350 H134 A14 14 0 0 1 120 336 V44 A30 30 0 0 1 150 14 Z" fill="#959dab" transform="translate(0 10)"/>
-  <path d="M150 14 H1130 A30 30 0 0 1 1160 44 V336 A14 14 0 0 1 1146 350 H134 A14 14 0 0 1 120 336 V44 A30 30 0 0 1 150 14 Z" fill="#c6ccd7"/>
+  <path class="lit" d="M150 14 H1130 A30 30 0 0 1 1160 44 V336 A14 14 0 0 1 1146 350 H134 A14 14 0 0 1 120 336 V44 A30 30 0 0 1 150 14 Z" fill="#c6ccd7"/>
   <rect x="330" y="340" width="620" height="40" rx="8" fill="#959dab"/>
   <path d="M134 366 H1146 A14 14 0 0 1 1160 380 V672 A30 30 0 0 1 1130 702 H150 A30 30 0 0 1 120 672 V380 A14 14 0 0 1 134 366 Z" fill="#959dab" transform="translate(0 10)"/>
-  <path d="M134 366 H1146 A14 14 0 0 1 1160 380 V672 A30 30 0 0 1 1130 702 H150 A30 30 0 0 1 120 672 V380 A14 14 0 0 1 134 366 Z" fill="#c6ccd7"/>
-  <rect x="407" y="26" width="466" height="664" rx="10" fill="#2a2f3a"/>
+  <path class="lit" d="M134 366 H1146 A14 14 0 0 1 1160 380 V672 A30 30 0 0 1 1130 702 H150 A30 30 0 0 1 120 672 V380 A14 14 0 0 1 134 366 Z" fill="#c6ccd7"/>
+  <rect class="edge" x="407" y="26" width="466" height="664" rx="10" fill="#2a2f3a"/>
   <rect x="423" y="36" width="434" height="648" rx="4" fill="#0b0d12"/>
   <circle cx="940" cy="160" r="4" fill="#959dab"/>
   <circle cx="964" cy="160" r="4" fill="#959dab"/>
@@ -30,5 +30,5 @@
   <circle cx="1012" cy="232" r="4" fill="#959dab"/>
   <circle cx="1036" cy="232" r="4" fill="#959dab"/>
   <circle cx="1060" cy="232" r="4" fill="#959dab"/>
-  <path d="M244 420 h52 v54 h54 v52 h-54 v54 h-52 v-54 h-54 v-52 h54 Z" fill="#121829"/>
+  <path class="key" d="M244 420 h52 v54 h54 v52 h-54 v54 h-52 v-54 h-54 v-52 h54 Z" fill="#121829"/>
 </svg>

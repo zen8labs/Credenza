@@ -13,7 +13,7 @@ use calloop::{
     EventLoop, Interest, LoopHandle, LoopSignal, Mode as Trigger, PostAction, RegistrationToken,
 };
 use hub_pipe::Pipe;
-use hub_pipe::compositor::{Asked, Layer, Said};
+use hub_pipe::compositor::{Asked, Layer, Light, Said};
 use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::drm::DrmNode;
 use smithay::backend::egl::{EGLDevice, EGLDisplay};
@@ -94,8 +94,8 @@ pub struct Screen {
     pub(crate) wishes: Wishes,
     /// Which part of it the player has.
     region: Region,
-    /// Whether what is around the player has its colors.
-    has_glow: bool,
+    /// How bright the colors of the player are around it, if they are.
+    light: Option<Light>,
     /// What makes them, once that was needed. Nothing if it cannot be done.
     pub(crate) glow: Option<Option<Glow>>,
     /// How the player is to look, if not as it is.
@@ -235,7 +235,7 @@ impl Screen {
             output,
             wishes: Wishes::default(),
             region: Region::Whole,
-            has_glow: false,
+            light: None,
             glow: None,
             look: None,
             filters: None,
@@ -352,7 +352,7 @@ impl Screen {
                 self.has_overlay_key = on && overlay_key;
                 (self.is_shown, self.is_ending) = (false, false);
                 (self.pace, self.catch_up) = (Pace::default(), CatchUp::default());
-                self.place(Region::Whole, false);
+                self.place(Region::Whole, None);
                 self.look = None;
                 self.is_refused = false;
                 self.settle();
@@ -449,18 +449,18 @@ impl Screen {
         self.is_due = true;
     }
 
-    /// Gives the player another `region`, with a `glow` around it or without.
-    fn place(&mut self, region: Region, glow: bool) {
-        self.has_glow = glow;
+    /// Gives the player another `region`, with this `light` around it or none.
+    fn place(&mut self, region: Region, light: Option<Light>) {
+        self.light = light;
         if region != self.region {
             self.region = region;
             self.resize();
         }
     }
 
-    /// Whether there is something around the player that has its colors.
-    pub(crate) fn glows(&self) -> bool {
-        self.has_glow && self.region != Region::Whole
+    /// How bright its colors are around the player, if they are to be seen.
+    pub(crate) fn light(&self) -> Option<Light> {
+        self.light.filter(|_| self.region != Region::Whole)
     }
 
     fn refresh(&self) -> i32 {

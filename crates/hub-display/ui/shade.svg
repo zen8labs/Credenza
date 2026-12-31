@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" preserveAspectRatio="none">
+  <radialGradient id="shade">
+    <stop offset="0" stop-color="#000" stop-opacity="1"/>
+    <stop offset=".45" stop-color="#000" stop-opacity=".78"/>
+    <stop offset=".75" stop-color="#000" stop-opacity=".25"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <rect width="200" height="200" fill="url(#shade)"/>
+</svg>

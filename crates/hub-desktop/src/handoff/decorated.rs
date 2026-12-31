@@ -4,10 +4,10 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use hub_core::decor::{self, Area};
+use hub_core::decor::{self, Area, Decor};
 use hub_core::{Buttons, ContentKind, Filter, ItemId, Mode, Source, System};
 use hub_display::window::decor::Shown;
-use hub_players::compositor::Part;
+use hub_players::compositor::{Light, Part};
 use hub_players::{comic, compositor};
 use hub_traits::Control;
 
@@ -58,11 +58,12 @@ impl Played {
         let part = match self {
             Self::Game(game) => Part {
                 area: game.area,
-                glow: false,
+                // A game for the PC has the color of its cover around it.
+                glow: (Decor::of(game.system) != Decor::Pc).then_some(Light::Bright),
             },
             Self::Video(video) => Part {
                 area: video.area,
-                glow: true,
+                glow: Some(Light::Soft),
             },
         };
         (mode == Mode::Decorated).then_some(part)
@@ -112,8 +113,10 @@ impl Handoff {
             false => self.input.held_by_player(),
         };
         self.watch_buttons();
+        let area = game.area;
         around.decorate(Shown {
             system: Some(game.system.label().into()),
+            area: [area.x, area.y, area.width, area.height],
             title: game.title.clone(),
             cover: game.cover.clone(),
             played: match played {

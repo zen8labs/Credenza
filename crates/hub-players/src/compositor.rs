@@ -9,7 +9,7 @@ use hub_core::{Display, DisplayChoice, DisplayMode, Filter, KeyLayout, MouseStyl
 use hub_traits::LaunchPlan;
 
 use hub_pipe::compositor::{self as pipe, Asked};
-pub use hub_pipe::compositor::{Layer, Said};
+pub use hub_pipe::compositor::{Layer, Light, Said};
 
 /// The file name of the compositor, without what the platform adds to it.
 pub const PROGRAM: &str = "hub-compositor";
@@ -21,8 +21,8 @@ const GLOW: &str = "HUB_GLOW";
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Part {
     pub area: Area,
-    /// Whether what is around it has its colors.
-    pub glow: bool,
+    /// How bright its colors are around it, if they are.
+    pub glow: Option<Light>,
 }
 
 /// Where the compositor shows what it does.
@@ -121,7 +121,7 @@ pub fn fullscreen(on: bool) -> Option<String> {
 pub fn region(part: Option<Part>) -> Option<String> {
     hub_pipe::line(&Asked::Region {
         part: part.map(|part| part.area.fractions()),
-        glow: part.is_some_and(|part| part.glow),
+        glow: part.and_then(|part| part.glow),
     })
 }
 

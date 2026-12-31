@@ -1,11 +1,13 @@
 // What is around a game or a video that has a part of the screen; see src/window/decor.rs. Nothing moves here,
-// so that nothing is drawn while the game wants the graphics card, but when something changes.
+// so that nothing is drawn while the game wants the graphics card, but when something changes. What moves
+// is the light behind it: that is of the compositor, which makes it of the colors of the game.
 //
 // All is on a sheet of 1280 by 720, as large as it can be in the middle. Where the game is on it
 // says decor.rs of hub-core.
 
 import { Palette } from "palette.slint";
 import { ShellText } from "shell-text.slint";
+import { Shade, Shelf, Television } from "television.slint";
 
 component Line inherits ShellText {
     color: Palette.text;
@@ -13,7 +15,58 @@ component Line inherits ShellText {
     overflow: elide;
 }
 
-// Beside the game: what it is, the gamepad of its console, and how long it has been.
+// A button that is pressed, on the sheet of its gamepad or handheld.
+export struct Button {
+    outline: string,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    color: color,
+    light: color,
+}
+
+// A gamepad or a handheld, whose buttons shine while they are pressed.
+component Device inherits Rectangle {
+    in property <image> drawing;
+    in property <[Button]> pressed;
+    // How wide and high its sheet is, of which this has the size, and the room for the shadow around that.
+    in property <float> sheet-width;
+    in property <float> sheet-height;
+    property <float> room: 48;
+    property <length> scale: root.width / root.sheet-width;
+
+    Image {
+        x: -root.room * root.scale;
+        y: -root.room * root.scale;
+        width: (root.sheet-width + 2 * root.room) * root.scale;
+        height: (root.sheet-height + 2 * root.room) * root.scale;
+        source: root.drawing;
+        image-fit: fill;
+    }
+    for button in root.pressed: glowing := Rectangle {
+        // The light around it, which goes as far beyond its shorter sides at any size.
+        property <length> reach: (min(button.width, button.height) + 64) * root.scale;
+
+        Rectangle {
+            x: button.x * root.scale - self.width / 2;
+            y: button.y * root.scale - self.height / 2;
+            width: glowing.reach + max(0, button.width - button.height) * root.scale;
+            height: glowing.reach + max(0, button.height - button.width) * root.scale;
+            border-radius: glowing.reach / 2;
+            background: @radial-gradient(circle, button.light 0%, button.light.with-alpha(0.75) 30%, button.light.with-alpha(0.22) 52%, button.light.with-alpha(0) 70%);
+        }
+        Path {
+            viewbox-width: root.sheet-width;
+            viewbox-height: root.sheet-height;
+            commands: button.outline;
+            fill: button.color;
+        }
+    }
+}
+
+// Beside the television: what is played and how long it has been, its box on the shelf, and the gamepad
+// of its console before that.
 component Console inherits Rectangle {
     // How large one of the sheet is.
     in property <length> u;
@@ -23,69 +76,95 @@ component Console inherits Rectangle {
     in property <string> played;
     in property <string> clock;
     in property <image> gamepad;
-    // The outlines of the buttons that are pressed.
-    in property <[string]> pressed;
+    in property <[Button]> pressed;
+    // Whether the television is, so that there is less room.
+    in property <bool> is-wide;
+
+    // Where the box stands.
+    property <length> floor: 634 * root.u;
+    property <bool> has-cover: root.cover.width > 0;
+    property <length> cover-most: root.is-wide ? 236 * root.u : 290 * root.u;
+    property <float> cover-shape: root.has-cover ? root.cover.height / root.cover.width : 1;
+    property <length> cover-width: root.cover-shape > 1 ? root.cover-most / root.cover-shape : root.cover-most;
+    property <length> cover-height: root.cover-width * root.cover-shape;
 
     VerticalLayout {
         y: 0px;
         width: 100%;
-        height: 344 * root.u;
-        alignment: start;
-        spacing: 12 * root.u;
+        height: (root.has-cover ? root.floor - root.cover-height : gamepad.y) - 44 * root.u;
+        alignment: end;
+        spacing: 8 * root.u;
 
-        if root.cover.width > 0: Image {
-            height: 176 * root.u;
-            source: root.cover;
-            image-fit: contain;
-        }
         Line {
-            max-height: 114 * root.u;
+            max-height: 156 * root.u;
             text: root.title;
-            font-size: 30 * root.u;
+            font-size: (root.is-wide ? 28 : 32) * root.u;
             font-weight: 700;
             horizontal-alignment: center;
             wrap: word-wrap;
         }
         Line {
             text: root.console;
-            color: Palette.dim;
+            color: #d5dcec;
             font-size: 20 * root.u;
             horizontal-alignment: center;
         }
-    }
-    sheet := Rectangle {
-        y: 364 * root.u;
-        width: 100%;
-        height: self.width * 420 / 760;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 18 * root.u;
+            padding-top: 6 * root.u;
 
+            if root.played != "": Line {
+                text: root.played;
+                font-size: 22 * root.u;
+                font-weight: 600;
+            }
+            Line {
+                text: root.clock;
+                color: #d5dcec;
+                font-size: 22 * root.u;
+            }
+        }
+    }
+    if root.has-cover: Rectangle {
+        y: root.floor - root.cover-height;
+        width: root.cover-width;
+        height: root.cover-height;
+
+        Shade {
+            x: -14 * root.u;
+            y: parent.height - 14 * root.u;
+            width: parent.width + 36 * root.u;
+            height: 30 * root.u;
+        }
+        // Its side.
+        Rectangle {
+            x: parent.width - 3 * root.u;
+            width: 10 * root.u;
+            border-radius: 3 * root.u;
+            background: @linear-gradient(90deg, #14151f 0%, #2a2c3a 100%);
+        }
         Image {
+            source: root.cover;
             width: 100%;
             height: 100%;
-            source: root.gamepad;
+            image-fit: fill;
         }
-        for outline in root.pressed: Path {
-            viewbox-width: 760;
-            viewbox-height: 420;
-            commands: outline;
-            fill: Palette.text;
+        Rectangle {
+            y: 0px;
+            height: 1 * root.u;
+            background: #ffffff59;
         }
     }
-    HorizontalLayout {
-        y: parent.height - self.height;
-        width: 100%;
-        height: 30 * root.u;
-
-        Line {
-            horizontal-stretch: 1;
-            text: root.played;
-            font-size: 24 * root.u;
-            font-weight: 600;
-        }
-        Line {
-            text: root.clock;
-            color: Palette.dim;
-            font-size: 24 * root.u;
-        }
+    gamepad := Device {
+        y: (root.is-wide ? 556 : 524) * root.u;
+        width: (root.is-wide ? 240 : 350) * root.u;
+        height: self.width * 420 / 760;
+        sheet-width: 760;
+        sheet-height: 420;
+        drawing: root.gamepad;
+        pressed: root.pressed;
+        transform-rotation: -3deg;
     }
 }
 
@@ -93,7 +172,7 @@ component Console inherits Rectangle {
 component Handheld inherits Rectangle {
     in property <length> u;
     in property <image> body;
-    in property <[string]> pressed;
+    in property <[Button]> pressed;
     in property <bool> is-light;
     in property <string> title;
     in property <string> played;
@@ -107,19 +186,13 @@ component Handheld inherits Rectangle {
     property <color> ink: root.is-light ? #23243a : #eef2ff;
     property <color> quiet: root.is-light ? #45465a : #b9bdca;
 
-    Image {
-        x: 0;
-        y: 0;
+    Device {
         width: 100%;
         height: 100%;
-        source: root.body;
-    }
-    for outline in root.pressed: Path {
-        viewbox-width: 1280;
-        viewbox-height: 720;
-        commands: outline;
-        // White is not told from a light body.
-        fill: root.is-light ? #ffc93c : #eef2ff;
+        sheet-width: 1280;
+        sheet-height: 720;
+        drawing: root.body;
+        pressed: root.pressed;
     }
     if root.title-width > 400: HorizontalLayout {
         x: root.title-x * root.u;
@@ -274,7 +347,13 @@ export component DecorWindow inherits Window {
     in property <string> played;
     in property <string> clock;
     in property <image> gamepad;
-    in property <[string]> pressed;
+    in property <[Button]> pressed;
+    // Where a game is on the sheet, and whether it is on a flat television if that is for a console.
+    in property <float> game-x;
+    in property <float> game-y;
+    in property <float> game-width;
+    in property <float> game-height;
+    in property <bool> is-wide;
     // Of a video.
     in property <string> title-of-video;
     in property <string> line;
@@ -298,18 +377,35 @@ export component DecorWindow inherits Window {
 
     title: "Credenza";
     no-frame: true;
-    background: root.kind == "" ? black : root.kind == "video" ? transparent : root.ground;
+    background: root.kind == "" ? black : root.kind == "pc" ? root.ground : transparent;
 
+    if root.kind == "console": Shelf {
+        u: root.u;
+        edge: root.height / 2 + 252 * root.u;
+    }
+    // The handheld is what is to be looked at.
+    if root.kind == "handheld": Rectangle {
+        background: #0f152299;
+    }
     Rectangle {
         width: 1280 * root.u;
         height: 720 * root.u;
 
-        if root.kind == "console": Console {
-            x: 896 * root.u;
-            y: 60 * root.u;
-            width: 336 * root.u;
-            height: 600 * root.u;
+        if root.kind == "console": Television {
             u: root.u;
+            is-wide: root.is-wide;
+            game-x: root.game-x * root.u;
+            game-y: root.game-y * root.u;
+            game-width: root.game-width * root.u;
+            game-height: root.game-height * root.u;
+        }
+        if root.kind == "console": Console {
+            x: (root.is-wide ? 984 : 884) * root.u;
+            y: 0px;
+            width: (root.is-wide ? 272 : 364) * root.u;
+            height: 720 * root.u;
+            u: root.u;
+            is-wide: root.is-wide;
             cover: root.cover;
             title: root.title-of-game;
             console: root.console;

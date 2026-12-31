@@ -1,4 +1,5 @@
-//! Where games and videos are when they do not have the whole screen, and what is around them (ADR-0090).
+//! Where games and videos are when they do not have the whole screen, and what is around them (ADR-0090,
+//! ADR-0113).
 //!
 //! All is on a sheet of [`WIDTH`] by [`HEIGHT`], which is as large as it can be in the middle of
 //! the screen.
@@ -17,7 +18,7 @@ pub const HEIGHT: u16 = 720;
 /// What is around a game.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Decor {
-    /// The gamepad of its console beside it, and what it is.
+    /// A television on a shelf, with its box and the gamepad of its console beside it.
     Console,
     /// The handheld it was played on, with the game on its screen.
     Handheld(&'static Handheld),
@@ -38,12 +39,19 @@ pub struct Area {
     pub height: u16,
 }
 
-/// The most that a game for a console can have.
-const BESIDE_GAMEPAD: Area = Area {
-    x: 48,
-    y: 60,
-    width: 800,
-    height: 600,
+/// The most that a game can have on a television with a tube.
+const ON_TUBE: Area = Area {
+    x: 88,
+    y: 54,
+    width: 720,
+    height: 540,
+};
+/// The most that it can have on a flat one.
+const ON_FLAT: Area = Area {
+    x: 44,
+    y: 44,
+    width: 912,
+    height: 513,
 };
 /// Where videos are, with what comes next beside them.
 const BESIDE_EPISODES: Area = Area {
@@ -69,6 +77,11 @@ impl Area {
             along(self.width, WIDTH),
             along(self.height, HEIGHT),
         ]
+    }
+
+    /// Whether something of its shape is shown on a flat television, and not on one with a tube.
+    pub const fn is_wide(self) -> bool {
+        self.width as u32 * 5 >= self.height as u32 * 8
     }
 
     /// The largest part in the middle of it with this shape: how wide for how high.
@@ -113,7 +126,13 @@ pub(crate) fn shape(system: System, aspect: Aspect) -> (u16, u16) {
 pub fn area(system: System, aspect: Aspect) -> Area {
     let shape = shape(system, aspect);
     match Decor::of(system) {
-        Decor::Console => BESIDE_GAMEPAD.shaped(shape),
+        Decor::Console => {
+            let on_flat = ON_FLAT.shaped(shape);
+            match on_flat.is_wide() {
+                true => on_flat,
+                false => ON_TUBE.shaped(shape),
+            }
+        }
         Decor::Handheld(handheld) => handheld.screen.shaped(shape),
         // Games for it take any size, and most are made for a wide one.
         Decor::Pc => ABOVE_TITLE,
@@ -171,14 +190,15 @@ mod tests {
             } = area(system, aspect);
             (x, y, width, height)
         };
-        assert_eq!(of(System::Snes, Aspect::Core), (48, 60, 800, 600));
-        assert_eq!(of(System::Snes, Aspect::Wide), (48, 135, 800, 450));
-        assert_eq!(of(System::Wii, Aspect::Core), (48, 135, 800, 450));
-        assert_eq!(of(System::Wii, Aspect::Standard), (48, 60, 800, 600));
+        assert_eq!(of(System::Snes, Aspect::Core), (88, 54, 720, 540));
+        assert_eq!(of(System::Snes, Aspect::Wide), (44, 44, 912, 513));
+        assert_eq!(of(System::Wii, Aspect::Core), (44, 44, 912, 513));
+        assert_eq!(of(System::Wii, Aspect::Standard), (88, 54, 720, 540));
+        assert_eq!(of(System::Vectrex, Aspect::Core), (232, 54, 432, 540));
         assert_eq!(of(System::Pc, Aspect::Standard), (112, 36, 1056, 594));
         assert_eq!(
             area(System::Snes, Aspect::Core).fractions()[2..],
-            [0.625, 5.0 / 6.0]
+            [0.5625, 0.75]
         );
     }
 

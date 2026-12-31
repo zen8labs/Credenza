@@ -88,6 +88,16 @@ pub enum Filter {
     Sharp,
 }
 
+/// How bright the colors of the player are around it.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum Light {
+    /// Text can be read on it, whatever the player shows.
+    Soft,
+    /// As on a wall behind it. What is to be read has something darker below it.
+    Bright,
+}
+
 /// What Hub asks the compositor for.
 #[derive(Clone, PartialEq, Serialize, Deserialize, Debug)]
 #[serde(tag = "method", content = "params", rename_all = "kebab-case")]
@@ -110,7 +120,7 @@ pub enum Asked {
     Region {
         part: Option<[f32; 4]>,
         #[serde(default)]
-        glow: bool,
+        glow: Option<Light>,
     },
     /// The player is to look so, until the next one plays. Its picture has this shape, how wide for how
     /// high, and is as large as it can be in the middle of its window, or fills that. The console had this

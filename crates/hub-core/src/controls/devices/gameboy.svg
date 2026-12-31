@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
   <path d="M96 28 H1184 A56 56 0 0 1 1240 84 V542 A140 140 0 0 1 1100 682 H96 A56 56 0 0 1 40 626 V84 A56 56 0 0 1 96 28 Z" fill="#a5a194" transform="translate(0 10)"/>
-  <path d="M96 28 H1184 A56 56 0 0 1 1240 84 V542 A140 140 0 0 1 1100 682 H96 A56 56 0 0 1 40 626 V84 A56 56 0 0 1 96 28 Z" fill="#cfcbc0"/>
-  <path d="M322 56 H958 A22 22 0 0 1 980 78 V580 A76 76 0 0 1 904 656 H322 A22 22 0 0 1 300 634 V78 A22 22 0 0 1 322 56 Z" fill="#4a4b5c"/>
+  <path class="lit" d="M96 28 H1184 A56 56 0 0 1 1240 84 V542 A140 140 0 0 1 1100 682 H96 A56 56 0 0 1 40 626 V84 A56 56 0 0 1 96 28 Z" fill="#cfcbc0"/>
+  <path class="edge" d="M322 56 H958 A22 22 0 0 1 980 78 V580 A76 76 0 0 1 904 656 H322 A22 22 0 0 1 300 634 V78 A22 22 0 0 1 322 56 Z" fill="#4a4b5c"/>
   <circle cx="320" cy="250" r="6" fill="#c4505f"/>
   <rect x="336" y="82" width="608" height="548" rx="4" fill="#0b0d12"/>
-  <path d="M142 240 h60 v60 h60 v60 h-60 v60 h-60 v-60 h-60 v-60 h60 Z" fill="#121829"/>
+  <path class="key" d="M142 240 h60 v60 h60 v60 h-60 v60 h-60 v-60 h-60 v-60 h60 Z" fill="#121829"/>
   <path d="M1070 624 L1098 540" stroke="#a5a194" stroke-width="10" stroke-linecap="round"/>
   <path d="M1098 624 L1126 540" stroke="#a5a194" stroke-width="10" stroke-linecap="round"/>
   <path d="M1126 624 L1154 540" stroke="#a5a194" stroke-width="10" stroke-linecap="round"/>
