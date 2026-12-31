@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Build a sample library for trying Hub without going online.
 
-    scripts/sample-library.py [games] [video] [music] [comics]   # default: all
+    scripts/sample-library.py [games] [video] [music] [comics] [photos]   # default: all
+    scripts/sample-library.py many-photos                        # 20,000 small ones
     .media-test/run.sh                                           # run Hub on it
 
 Real metadata and artwork are downloaded from public sources, none of which needs
 a key, and written in the formats Hub reads. The content itself is fake: ROMs and
 videos are empty files. Tracks and comics hold only their metadata, because Hub
-reads that from inside the file.
+reads that from inside the file. Photos are real, with made-up dates and cameras.
 
 Everything goes in `.media-test/`, which git ignores. Hub's own configuration is
 not touched: `run.sh` uses a profile in there, with online lookups off. Downloads
@@ -15,16 +16,19 @@ are kept in `.media-test/downloads`, so building again is quick and works offlin
 
 Needs ImageMagick (`magick`). Sources: LaunchBox Games Database, libretro
 thumbnails, TMDB (through a dataset on Hugging Face), TVmaze, MusicBrainz, Cover
-Art Archive, MangaDex, Open Library and Wikipedia. Their artwork is not ours to
-pass on; do not commit or publish the result.
+Art Archive, MangaDex, Open Library, Wikipedia, and Unsplash through Lorem Picsum.
+Their artwork is not ours to pass on; do not commit or publish the result.
 """
 
 import collections
+import datetime
 import hashlib
 import html
 import json
+import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -50,6 +54,7 @@ INTERVALS = {
     "openlibrary.org": 1.0,
     "en.wikipedia.org": 0.2,
     "datasets-server.huggingface.co": 0.5,
+    "picsum.photos": 0.2,
 }
 
 quote = urllib.parse.quote
@@ -818,6 +823,173 @@ def comics():
     comic(ROOT / "comics" / "A one-shot without a number.cbz", [])
 
 
+# --- Photos ----------------------------------------------------------------
+
+# Album, the time of its first photo, how many, the first picture of the source, the camera,
+# and how a file is called. Two albums have the same name.
+PHONE = ("Apple", "iPhone 15 Pro", "iPhone 15 Pro back triple camera 6.86mm f/1.78")
+CAMERA = ("FUJIFILM", "X-T5", "XF23mmF1.4 R LM WR")
+PHOTO_ALBUMS = [
+    ("2024/Đà Lạt", "2024-06-12 06:10", 30, 1015, PHONE, "IMG_{:%Y%m%d_%H%M%S}.jpg"),
+    ("2019/Đà Lạt", "2019-12-30 16:40", 12, 1050, CAMERA, "DSCF{number:04}.JPG"),
+    ("2023/Kyoto", "2023-11-18 08:00", 24, 100, CAMERA, "DSCF{number:04}.JPG"),
+    # The date is in the name only, as in what a messenger saves.
+    ("2022/Sinh nhật của Bống", "2022-03-05 18:00", 8, 200, None, "IMG-{:%Y%m%d}-WA{number:04}.jpg"),
+    # No date but that of the file.
+    ("Ảnh cũ quét lại", "2015-02-01 10:00", 6, 240, None, "scan {number}.jpg"),
+    ("", "2024-12-24 19:00", 3, 300, PHONE, "PXL_{:%Y%m%d_%H%M%S}123.jpg"),
+]
+# What makes the pixels of an upright picture those a camera stores with each orientation of EXIF.
+TURNED = {1: [], 2: ["-flop"], 3: ["-rotate", "180"], 4: ["-flip"], 5: ["-transpose"],
+          6: ["-rotate", "270"], 7: ["-transverse"], 8: ["-rotate", "90"]}
+MANY = 20_000
+
+
+def exif(taken=None, camera=None, orientation=1, place=None):
+    """The segment of a JPEG with this in it."""
+    text = lambda value: (2, len(value.encode()) + 1, value.encode() + b"\0")
+    short = lambda value: (3, 1, struct.pack("<H", value))
+    ratio = lambda *pairs: (5, len(pairs), b"".join(struct.pack("<II", *pair) for pair in pairs))
+    first, more, where = {0x0112: short(orientation)}, {}, {}
+    if camera:
+        make, model, lens = camera
+        first |= {0x010F: text(make), 0x0110: text(model)}
+        more |= {0x829A: ratio((1, 250)), 0x829D: ratio((18, 10)), 0x8827: short(200),
+                 0x920A: ratio((230, 10)), 0xA434: text(lens)}
+    if taken:
+        more[0x9003] = text(f"{taken:%Y:%m:%d %H:%M:%S}")
+    if place:
+        # For the tests: nothing of ours may ever read or show it.
+        degrees = lambda value: ratio((int(value), 1), (int(value % 1 * 60), 1), (0, 1))
+        where |= {1: text("N"), 2: degrees(place[0]), 3: text("E"), 4: degrees(place[1])}
+
+    def directory(tags, start):
+        """The tags, sorted, with what does not fit in four bytes after them."""
+        entries, after = b"", b""
+        end = start + 2 + 12 * len(tags) + 4
+        for tag, (kind, count, data) in sorted(tags.items()):
+            if len(data) > 4:
+                data, after = struct.pack("<I", end + len(after)), after + data + bytes(len(data) % 2)
+            entries += struct.pack("<HHI", tag, kind, count) + data.ljust(4, b"\0")
+        return struct.pack("<H", len(tags)) + entries + bytes(4) + after
+
+    # Where the other two are is known once the size of the first one is.
+    parts = [(0x8769, more), (0x8825, where)]
+    pointer = lambda value: (4, 1, struct.pack("<I", value))
+    start = 8 + len(directory(first | {tag: pointer(0) for tag, tags in parts if tags}, 8))
+    others = b""
+    for tag, tags in parts:
+        if tags:
+            first[tag] = pointer(start + len(others))
+            others += directory(tags, start + len(others))
+    body = b"Exif\0\0II*\0\x08\0\0\0" + directory(first, 8) + others
+    return b"\xff\xe1" + struct.pack(">H", len(body) + 2) + body
+
+
+def pictures(first, count):
+    """The numbers of `count` photos of the source from `first` on. It lacks some."""
+    pages = [fetch_json(f"https://picsum.photos/v2/list?page={page}&limit=100") for page in range(1, 11)]
+    numbers = sorted(int(one["id"]) for page in pages for one in page or [])
+    return [number for number in numbers if number >= first][:count]
+
+
+def picture(number, width=4000, height=3000):
+    """A photo of the source, which has them by number."""
+    return fetch(f"https://picsum.photos/id/{number}/{width}/{height}")
+
+
+def convert(image, *options, to="jpg"):
+    """`image` without anything but its pixels, after `options`."""
+    fixed = ["-strip", "-define", "png:exclude-chunks=date,time", "-quality", "88", f"{to}:-"]
+    command = ["magick", "-", *options, *fixed]
+    return subprocess.run(command, input=image, capture_output=True, check=True).stdout
+
+
+def put_photo(path, image, changed, **about):
+    """Writes a photo that was `changed` then, so that this is the same each time."""
+    if about:
+        image = image[:2] + exif(**about) + image[2:]
+    put(path, image)
+    os.utime(path, (changed.timestamp(),) * 2)
+
+
+def photo_album(wanted):
+    album, first, count, number, camera, name = wanted
+    first = datetime.datetime.fromisoformat(first)
+    sources = pictures(number, count)
+
+    def one(index):
+        # Some hours between them, and the last in the next month.
+        taken = first + datetime.timedelta(hours=5 * index, minutes=7 * index, seconds=index)
+        upright = index % 5 == 3
+        image = picture(sources[index], *((3000, 4000) if upright else (4000, 3000)))
+        if not image:
+            return print(f"photos: no picture {sources[index]}")
+        # A phone held upright stores a photo that lies on its side.
+        orientation = 6 if upright and camera == PHONE else 1
+        about = {}
+        if camera:
+            about = {"taken": taken, "camera": camera, "orientation": orientation}
+        if camera == PHONE:
+            about["place"] = (11.94, 108.44)
+        path = ROOT / "photos" / album / name.format(taken, number=index + 1)
+        put_photo(path, convert(image, *TURNED[orientation]), taken, **about)
+
+    in_parallel(one, range(count))
+
+
+def odd_photos():
+    """What a viewer can stumble over."""
+    folder, taken = ROOT / "photos" / "Khó nhằn", datetime.datetime(2021, 5, 1, 12)
+    # An arrow that points up and has its red half on the left, whatever the orientation.
+    arrow = ["-resize", "1200x900!", "-fill", "white", "-draw", "polygon 600,150 850,450 350,450",
+             "-draw", "rectangle 530,450 670,750", "-fill", "red", "-draw", "rectangle 530,450 600,750"]
+    base = picture(1018)
+    for orientation, turn in TURNED.items():
+        image = convert(base, *arrow, *turn)
+        put_photo(folder / f"orientation {orientation}.jpg", image, taken, taken=taken,
+                  orientation=orientation)
+    wide = convert(base, "-gravity", "center", "-crop", "4000x800+0+0", "+repage", "-resize", "12000x2400!")
+    put_photo(folder / "panorama.jpg", wide, taken, taken=taken, camera=PHONE)
+    large = convert(base, "-resize", "8064x6048!")
+    put_photo(folder / "48 megapixels.jpg", large, taken, taken=taken, camera=PHONE)
+    small = ["-resize", "1600x1200!"]
+    put_photo(folder / "picture.png", convert(base, *small, to="png"), taken)
+    put_photo(folder / "picture.webp", convert(base, *small, to="webp"), taken)
+    hole = ["-alpha", "set", "-region", "600x600+500+300", "-alpha", "transparent", "+region"]
+    put_photo(folder / "transparent.png", convert(base, *small, *hole, to="png"), taken)
+    put_photo(folder / "tiny.png", convert(base, "-resize", "32x24!", to="png"), taken)
+    put_photo(folder / "gray.jpg", convert(base, *small, "-colorspace", "Gray"), taken)
+    put_photo(folder / "cmyk.jpg", convert(base, *small, "-colorspace", "CMYK"), taken)
+    put_photo(folder / "cut off.jpg", convert(base, *small)[:60_000], taken)
+    put_photo(folder / "empty.jpg", b"", taken)
+    put_photo(folder / "not a picture.jpg", b"This is text.\n" * 100, taken)
+    # A date that does not exist, and one that a camera without a clock writes.
+    no_date = exif(taken=taken).replace(b"2021:05:01 12:00:00", b"0000:00:00 00:00:00")
+    image = convert(base, *small)
+    put_photo(folder / "no clock.jpg", image[:2] + no_date + image[2:], taken)
+
+
+def photos():
+    in_parallel(photo_album, PHOTO_ALBUMS, 2)
+    odd_photos()
+
+
+def many_photos():
+    """Small photos over ten years, in albums of 1 to 400."""
+    bases = [convert(picture(number), "-resize", "480x360!")
+             for number in pictures(1000, 60)]
+    first, minutes = datetime.datetime(2015, 1, 1), 10 * 365 * 24 * 60
+    index = album = 0
+    while index < MANY:
+        album += 1
+        for number in range(min(1 + album * 97 % 400, MANY - index)):
+            taken = first + datetime.timedelta(minutes=index * minutes // MANY)
+            path = ROOT / "many-photos" / f"{taken.year}" / f"Album {album:03}" / f"IMG_{number + 1:04}.jpg"
+            put_photo(path, bases[index % len(bases)], taken, taken=taken, camera=CAMERA)
+            index += 1
+
+
 # --- The profile Hub runs with ---------------------------------------------
 
 RUN = """#!/bin/sh
@@ -834,7 +1006,8 @@ cd "$here/.." && exec cargo run -p hub-desktop "$@"
 def profile():
     """Links the sample to where Hub looks for content without any settings."""
     home = ROOT / "home"
-    links = {"ROMs": "games", "Videos": "video", "Music": "music", "Comics": "comics"}
+    links = {"ROMs": "games", "Videos": "video", "Music": "music", "Comics": "comics",
+             "Pictures": "photos"}
     links |= {f".config/retroarch/{k}": f"retroarch/{k}" for k in ("playlists", "thumbnails")}
     for name, target in links.items():
         link = home / name
@@ -847,21 +1020,24 @@ def profile():
     (ROOT / "run.sh").chmod(0o755)
 
 
-KINDS = {"games": games, "video": video, "music": music, "comics": comics}
+KINDS = {"games": games, "video": video, "music": music, "comics": comics, "photos": photos}
+# Only when they are asked for.
+MORE = {"many-photos": many_photos}
 
 
 def main():
     chosen = sys.argv[1:] or list(KINDS)
-    if unknown := [kind for kind in chosen if kind not in KINDS]:
-        sys.exit(f"unknown: {', '.join(unknown)}; expected {', '.join(KINDS)}")
+    known = KINDS | MORE
+    if unknown := [kind for kind in chosen if kind not in known]:
+        sys.exit(f"unknown: {', '.join(unknown)}; expected {', '.join(known)}")
     if not shutil.which("magick"):
         sys.exit("this needs ImageMagick (magick)")
     DOWNLOADS.mkdir(parents=True, exist_ok=True)
     profile()
-    in_parallel(lambda kind: KINDS[kind](), chosen, len(KINDS))
+    in_parallel(lambda kind: known[kind](), chosen, len(known))
     for kind in chosen:
         files = [file for file in (ROOT / kind).rglob("*") if file.is_file()]
-        images = sum(file.suffix in (".jpg", ".png") for file in files)
+        images = sum(file.suffix.lower() in (".jpg", ".png", ".webp") for file in files)
         size = sum(file.stat().st_size for file in files) / 1e6
         print(f"{kind}: {len(files)} files, {images} of them images, {size:.0f} MB")
 
