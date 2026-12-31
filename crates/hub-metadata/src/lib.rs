@@ -544,6 +544,25 @@ mod tests {
     }
 
     #[test]
+    fn nobody_is_told_of_photos() {
+        let photo = ItemDetails::Photo {
+            album: Some("Firefly".into()),
+            taken: None,
+        };
+        let photo = LibraryItem::new("Firefly", "/p/Firefly/1.jpg", Some(2002), photo);
+        let library = Library::from_items(vec![photo]);
+        let settings = Settings {
+            tmdb_key: Some("key".into()),
+            comicvine_key: Some("key".into()),
+            rawg_key: Some("key".into()),
+            ..online()
+        };
+        let http = FakeHttp::new(&[]);
+        assert_eq!(run(&library, &settings, &http, &MemoryFs::default(), 0), []);
+        assert_eq!(http.requests(), Vec::<String>::new());
+    }
+
+    #[test]
     fn only_missing_images_are_fetched() {
         let own = Metadata {
             cover: Some(PathBuf::from("/c.png")),

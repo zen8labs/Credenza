@@ -121,6 +121,18 @@ Mọi thứ nút làm được đều có trong menu, vì không có chữ gợi
 - Không đọc, không hiện, không lưu toạ độ GPS.
 - Không ghi vào thư mục ảnh của người dùng.
 
+### 4.7 Clip trong album (thiết kế của 4.1)
+
+- **Clip là một mục loại ảnh:** `ItemDetails::Photo { album, taken, is_clip }`. Nhờ vậy nó đứng đúng chỗ theo thời gian, vào được yêu thích, bộ sưu tập và tìm kiếm như ảnh, mà không lẫn vào tab Video hay kệ *Continue*. Chỉ quét clip trong thư mục ảnh.
+- **Ngày quay:** đọc trong tệp MP4 và MOV (`mvhd`, giờ UTC), rồi ngày trong tên, rồi ngày sửa. Đọc nền và nhớ lại, cùng đường với EXIF. Toạ độ trong tệp không được đọc.
+- **Bìa:** `photo-viewer thumbnails` vẫn giữ hàng đợi. Gặp clip thì nó chạy mpv lấy một khung hình. Hub cho nó biết mpv ở đâu.
+- **Mở clip từ Hub:** mpv phát, do Hub mở, như video nhưng không nhớ chỗ đang xem. Xong thì về đúng ô.
+- **Trong `photo-viewer`:** clip hiện bằng bìa của nó với dấu ▶. Bấm A thì nó báo `play` rồi thoát; Hub mở mpv, hết clip thì mở lại `photo-viewer` ở chỗ cũ. Hub chỉ có một trình phát giữ màn hình, nên hai chương trình không bao giờ chạy chồng lên nhau.
+- **Trình chiếu gặp clip:** phát hết clip rồi chiếu tiếp từ mục sau. Người xem thoát khỏi clip thì trình chiếu dừng ở clip đó.
+- **Nhạc:** clip có tiếng, nên nhạc dừng khi phát, như với video.
+- **Live Photo:** ảnh và clip cùng tên trong một thư mục là một ô, chỉ có ảnh. Ảnh không hiện được trên máy đó thì clip được giữ.
+- **Không có Hub** thì `photo-viewer` bỏ qua clip, như bây giờ.
+
 ## 5. Các giai đoạn
 
 Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-viewer`, … Chỉ merge vào `main` khi bạn đồng ý. Giai đoạn nào cũng phải qua `make check` và chạy thật trong máy ảo (`scripts/vm`), cả toàn màn hình lẫn trang trí.
@@ -188,15 +200,17 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 
 **Mục tiêu:** chiếu ảnh chuyến đi kèm nhạc cho cả nhà xem, không phải chạm vào gì.
 
-- [ ] **3.1 Trình chiếu.** Thời gian mỗi ảnh, thứ tự hoặc trộn, lặp, mờ dần và phóng chậm. Màn hình không tắt: hiện Hub chỉ giữ sáng cho game và video (`handoff/around.rs`), nên phải thêm.
+- [x] **3.1 Trình chiếu.** Thời gian mỗi ảnh, thứ tự hoặc trộn, lặp, mờ dần và phóng chậm. Màn hình không tắt: hiện Hub chỉ giữ sáng cho game và video (`handoff/around.rs`), nên phải thêm.
   *Đạt khi* chạy 30 phút không khựng, và RAM không tăng dần.
-- [ ] **3.2 Bắt đầu từ Hub.** *Slideshow* trong menu của album, bộ sưu tập và yêu thích.
+  *Đo được* trong máy ảo, vẽ bằng CPU: 30 phút, 3 giây một ảnh, trộn, `photo-viewer` dao động 530–605 MB và không tăng dần. `hub-desktop` tăng 110 MB trong năm phút đầu, khi ảnh nhỏ của cả thư viện vào bộ đệm, rồi đứng yên. Chưa đo được số khung hình bị rơi.
+- [x] **3.2 Bắt đầu từ Hub.** *Slideshow* trong menu của album, bộ sưu tập và yêu thích.
   *Đạt khi* từ Home đến lúc ảnh chạy kèm nhạc không quá năm lần bấm.
-- [ ] **3.3 Yêu thích khi đang xem**, hai chiều với Hub.
+  *Đo được* đúng năm: LB ba lần, Select, A, với nhạc nền của tab Photos.
+- [x] **3.3 Yêu thích khi đang xem**, hai chiều với Hub.
   *Đạt khi* bấm X rồi về Hub thì ảnh đã có trong *Favorites*, và khởi động lại vẫn còn.
 - [ ] **3.4 HEIC và AVIF** bằng `libheif` (`libheif-rs`), theo kết quả 0.4: xoay theo tệp, rồi mới theo EXIF. Nơi không giải mã được HEVC thì không liệt kê ảnh đó, và cài đặt nói một dòng.
   *Đạt khi* ảnh iPhone hiện đúng màu, đúng chiều trong Flatpak. Bản image chờ quyết định về H.265 của bạn.
-- [ ] **3.5 Trang trí và overlay.** Ảnh trong một khung, màu xung quanh lấy từ ảnh.
+- [x] **3.5 Trang trí và overlay.** Ảnh trong một khung, màu xung quanh lấy từ ảnh.
   *Đạt khi* đổi chế độ khi đang chiếu mà không mất vị trí.
 
 **Xong khi** chiếu một album 100 ảnh kèm nhạc, mở overlay, đổi bài, quay lại, không lỗi.
@@ -205,7 +219,7 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 
 **Mục tiêu:** album từ điện thoại hiện đủ, cả ảnh lẫn clip.
 
-- [ ] **4.1 Viết thiết kế trước** vào kế hoạch này: clip là mục loại gì, và trình chiếu làm gì khi gặp clip. mpv vẫn là chương trình phát, do Hub mở.
+- [x] **4.1 Viết thiết kế trước** vào kế hoạch này (4.7): clip là mục loại gì, và trình chiếu làm gì khi gặp clip. mpv vẫn là chương trình phát, do Hub mở.
 - [ ] **4.2 Hiện clip trong album**, có dấu riêng, bìa do mpv làm như Hub đang làm cho video.
 - [ ] **4.3 Live Photo:** ảnh và clip cùng tên chỉ hiện một ô.
 

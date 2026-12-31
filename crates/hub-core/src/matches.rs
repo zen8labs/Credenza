@@ -184,6 +184,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn no_service_is_for_photos() {
+        let kinds = Service::ALL.map(Service::kind);
+        assert!(!kinds.contains(&ContentKind::Photo));
+    }
+
+    #[test]
     fn an_item_follows_its_collection() {
         let episode = |show: &str| {
             let details = ItemDetails::Video {
