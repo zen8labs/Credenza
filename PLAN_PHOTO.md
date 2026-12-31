@@ -2,7 +2,7 @@
 
 > Viết bằng tiếng Việt như các kế hoạch trước. Mã, chú thích, commit và tài liệu khác vẫn bằng tiếng Anh.
 
-**Trạng thái (2026-12-31):** hướng đi đã được duyệt, chưa viết mã.
+**Trạng thái (2026-12-31):** hướng đi và mọi quyết định ở mục 2 đã được duyệt. Plan đang chờ review, chưa viết mã.
 
 ## 1. Mục tiêu
 
@@ -18,12 +18,9 @@ Photo ngang hàng với game, video, nhạc và truyện: cùng cách duyệt, y
 2. **Mỗi ảnh là một mục trong thư viện, mỗi thư mục là một album.**
 3. **Sửa quy tắc:** AGENT.md điều 1 và 3 (bốn thành năm loại, thêm `photo-viewer`); ADR-0017 có ngoại lệ là Hub nhớ ngày chụp của ảnh.
 4. **Ảnh không vào kệ *Continue*** và không có trạng thái mới, đang xem, đã xong.
-
-Ba điểm sau lấy theo đề xuất của tôi, vì bạn đồng ý mà không nói khác. Sai thì sửa ở đây trước khi làm:
-
 5. **Tự quét thư mục Pictures**, trừ `Pictures/Credenza` (đã có tab Captures).
 6. **Video lẫn trong album:** bỏ qua lúc đầu, làm ở giai đoạn 4.
-7. **HEIC ở giai đoạn 3.** Nếu ảnh của bạn chủ yếu từ iPhone thì đưa lên giai đoạn 1.
+7. **HEIC làm ở giai đoạn 3.** Giai đoạn 0 chỉ thử xem giải mã được không.
 
 ## 3. Số đo dẫn tới thiết kế (2026-12-31, máy này, NVMe, 16 luồng)
 
