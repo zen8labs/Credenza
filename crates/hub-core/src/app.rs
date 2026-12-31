@@ -689,8 +689,11 @@ impl AppState {
     /// opened from a collection of the user goes on with the rest of that.
     pub fn tracks_around(&self, id: ItemId) -> (Vec<&LibraryItem>, usize) {
         let open = self.open.as_ref().filter(|_| self.search.is_none());
+        let open = open.map(|open| open.outermost().query.run(&self.library));
+        // It need not be in what is open: the command line can name any.
+        let open = open.filter(|open| open.iter().any(|item| item.id == id));
         let mut tracks = match (open, self.library.get(id)) {
-            (Some(open), _) => open.outermost().query.run(&self.library),
+            (Some(open), _) => open,
             (None, Some(item)) => {
                 let mut groups = Group::of(item).into_iter();
                 let album = groups.find(|group| group.kind_of_group() == GroupKind::Album);

@@ -194,3 +194,24 @@ fn a_slideshow_is_of_what_the_menu_is_about() {
     let on_photo = [Confirm, Right, Menu, Down, Confirm];
     assert_eq!(slides(&on_photo), ("DSC2 DSC1".into(), 1));
 }
+
+#[test]
+fn a_track_named_while_photos_are_open_plays_with_its_album() {
+    let mut items = photos().library().items().to_vec();
+    items.extend(["a", "b"].map(|title| {
+        let details = ItemDetails::Music {
+            artist: Some("Q".into()),
+            album_artist: None,
+            album: Some("One".into()),
+            disc: None,
+            track: None,
+        };
+        LibraryItem::new(title, format!("/m/{title}.mp3"), None, details)
+    }));
+    let track = items.last().unwrap().id;
+    let mut app = AppState::new(Library::from_items(items));
+    press(&mut app, &[PrevTab, PrevTab, Confirm]);
+    let (tracks, place) = app.tracks_around(track);
+    let titles: Vec<_> = tracks.iter().map(|track| &*track.title).collect();
+    assert_eq!((titles, place), (vec!["a", "b"], 1));
+}
