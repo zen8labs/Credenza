@@ -5,7 +5,8 @@
 //! while some are on their way.
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -204,6 +205,21 @@ impl Artwork {
         }
     }
 
+    /// Sets what is told of each image whose file is not there; see [`ImageStore::on_absent`].
+    pub fn on_absent(&self, handler: impl Fn(&Path) -> bool + 'static) {
+        self.store.on_absent(handler);
+    }
+
+    /// Shows the image at `path`, which was made now, or never if it `is_there` not.
+    pub fn arrived(&self, path: &Path, is_there: bool) {
+        self.store.arrived(path, is_there);
+    }
+
+    /// Asks for the image at `path` anew when it is wanted again.
+    pub fn forget(&self, path: &Path) {
+        self.store.forget(path);
+    }
+
     /// Whether images are still on their way.
     pub fn is_loading(&self) -> bool {
         self.store.is_loading()
@@ -382,8 +398,13 @@ struct Grid {
     columns: Cell<usize>,
     /// Counts the lists shown.
     revision: Cell<usize>,
+    /// The rows the UI asked for last, among which are all in view.
+    asked: RefCell<VecDeque<usize>>,
     notify: ModelNotify,
 }
+
+/// How many rows the grid remembers: more than any screen has.
+const MAX_ASKED: usize = 64;
 
 impl Grid {
     fn new(store: Rc<ImageStore>) -> Self {
@@ -392,6 +413,7 @@ impl Grid {
             entries: RefCell::default(),
             columns: Cell::new(1),
             revision: Cell::new(0),
+            asked: RefCell::default(),
             notify: ModelNotify::default(),
         }
     }
@@ -423,10 +445,16 @@ impl Grid {
         true
     }
 
-    /// Redraws the rows with a card whose cover is `path`.
+    /// Redraws the rows with a card whose cover is `path`. Those that are out of view get it
+    /// when they are asked for.
     fn cover_loaded(&self, path: &PathBuf) {
         let entries = self.entries.borrow().clone();
-        for (row, cells) in entries.chunks(self.columns.get()).enumerate() {
+        // The UI asks for them anew.
+        let asked = self.asked.borrow().clone();
+        for row in asked {
+            let Some(cells) = entries.chunks(self.columns.get()).nth(row) else {
+                continue;
+            };
             if cells.iter().any(|entry| entry.cover.as_ref() == Some(path)) {
                 self.notify.row_changed(row);
             }
@@ -478,6 +506,13 @@ impl Model for Grid {
         let columns = self.columns.get();
         let entries = self.entries.borrow().clone();
         let cells = entries.chunks(columns).nth(row)?;
+        let mut asked = self.asked.borrow_mut();
+        asked.retain(|other| *other != row);
+        asked.push_back(row);
+        if asked.len() > MAX_ASKED {
+            asked.pop_front();
+        }
+        drop(asked);
         // Padding a partial last row keeps card widths uniform.
         let padded = (0..columns)
             .map(|column| card(&self.store, 0, row * columns + column, cells.get(column)));

@@ -20,12 +20,14 @@ use crate::walk::{extension, file_name, stem, walk};
 /// Folders in which storage devices keep small copies of photos, and what was deleted.
 const NOT_ALBUMS: [&str; 4] = ["@eaDir", "@Recycle", "#recycle", "$RECYCLE.BIN"];
 
-/// What photos are dated by without opening them.
-pub struct Dates<'a> {
-    /// What was read before, by the path.
-    pub known: &'a HashMap<PathBuf, Dated>,
+/// What is kept of photos, so that a scan need not open them.
+pub struct Kept<'a> {
+    /// What was read in them before, by the path.
+    pub dates: &'a HashMap<PathBuf, Dated>,
     /// How many seconds the clocks here are ahead of UTC at a time since the Unix epoch.
     pub ahead: &'a dyn Fn(i64) -> i64,
+    /// The folder with small pictures of them.
+    pub thumbnails: &'a Path,
 }
 
 /// The file of a photo that a scan found.
@@ -35,6 +37,8 @@ pub struct Photo {
     pub id: ItemId,
     /// Where it is.
     pub path: PathBuf,
+    /// Where the small picture of it is, once that is made. Another one if the photo changes.
+    pub thumbnail: PathBuf,
     /// Tells it from what may be there later.
     pub stamp: Stamp,
     /// Whether it is known what it says about when it was taken, even if that is nothing.
@@ -47,7 +51,7 @@ pub(crate) fn scan(
     fs: &dyn FileSystem,
     roots: &[PathBuf],
     not: &[PathBuf],
-    dates: &Dates<'_>,
+    kept: &Kept<'_>,
     about: &mut About,
 ) -> (Vec<LibraryItem>, Vec<Photo>) {
     let (mut items, mut photos) = (Vec::new(), Vec::new());
@@ -73,32 +77,47 @@ pub(crate) fn scan(
                         continue;
                     }
                 };
-                let known = dates.known.get(path).filter(|known| known.stamp == stamp);
+                let known = kept.dates.get(path).filter(|known| known.stamp == stamp);
                 let name = stem(path);
                 let taken = known.and_then(|known| known.taken);
                 let taken = taken
                     .or_else(|| Taken::in_text(&name))
-                    .or_else(|| Taken::from_unix(stamp.modified + (dates.ahead)(stamp.modified)));
+                    .or_else(|| Taken::from_unix(stamp.modified + (kept.ahead)(stamp.modified)));
                 let album = album.clone();
                 let details = ItemDetails::Photo { album, taken };
                 let year = taken.map(Taken::year);
-                items.push(LibraryItem::new(name, path, year, details));
+                let thumbnail = thumbnail(kept.thumbnails, id, stamp);
+                let mut item = LibraryItem::new(name, path, year, details);
+                item.metadata.cover = Some(thumbnail.clone());
+                items.push(item);
                 photos.push(Photo {
                     id,
                     path: path.clone(),
+                    thumbnail,
                     stamp,
                     is_read: known.is_some(),
                 });
             }
             if let Some(album) = album
                 && items.len() > first
-                && let Some(folder) = Folder::read(fs, dir, files)
+                && let Some(mut folder) = Folder::read(fs, dir, files)
             {
+                // If its cover is one of the photos, it need not be loaded as large as that is.
+                let mut photos = photos[first..].iter();
+                let cover = photos.find(|photo| Some(&photo.path) == folder.said.cover.as_ref());
+                if let Some(cover) = cover {
+                    folder.said.cover = Some(cover.thumbnail.clone());
+                }
                 about.add(Group::Photos(album), &folder.said);
             }
         });
     }
     (items, photos)
+}
+
+/// Where in `folder` the small picture is of the photo `id` as it is by its `stamp`.
+fn thumbnail(folder: &Path, id: ItemId, stamp: Stamp) -> PathBuf {
+    folder.join(format!("{:016x}-{}.jpg", id.get(), stamp.modified))
 }
 
 /// The album for the photos in `dir`: its path from `root`, and none for those in that itself.
@@ -171,12 +190,13 @@ mod tests {
     }
 
     fn scan_with(fs: &MemoryFs, known: &HashMap<PathBuf, Dated>) -> (Vec<LibraryItem>, Vec<Photo>) {
-        let dates = Dates {
-            known,
+        let kept = Kept {
+            dates: known,
             ahead: &|_| 7 * 3600,
+            thumbnails: Path::new("/small"),
         };
         let not = ["/p/Credenza".into()];
-        scan(fs, &["/p".into()], &not, &dates, &mut About::default())
+        scan(fs, &["/p".into()], &not, &kept, &mut About::default())
     }
 
     fn summary(fs: &MemoryFs, known: &HashMap<PathBuf, Dated>) -> Vec<String> {
@@ -241,15 +261,26 @@ mod tests {
         let fs = MemoryFs::empty_files(&["/p/Trip/cover.jpg", "/p/Trip/z.jpg", "/p/cover.jpg"]);
         let mut about = About::default();
         let known = HashMap::new();
-        let dates = Dates {
-            known: &known,
+        let kept = Kept {
+            dates: &known,
             ahead: &|_| 0,
+            thumbnails: Path::new("/small"),
         };
-        let (items, _) = scan(&fs, &["/p".into()], &[], &dates, &mut about);
+        let (items, photos) = scan(&fs, &["/p".into()], &[], &kept, &mut about);
         assert_eq!(items.len(), 3);
         let about = about.into_groups();
         let cover = &about[&Group::Photos("Trip".into())].cover;
-        assert_eq!(cover.as_deref(), Some(Path::new("/p/Trip/cover.jpg")));
+        // The small picture of it.
+        assert_eq!(photos[1].path, Path::new("/p/Trip/cover.jpg"));
+        assert_eq!(cover.as_ref(), Some(&photos[1].thumbnail));
+        assert_eq!(items[1].metadata.cover, *cover);
+        assert!(
+            photos[1]
+                .thumbnail
+                .to_str()
+                .unwrap()
+                .ends_with("-978404645.jpg")
+        );
         assert_eq!(about.len(), 1);
         assert_eq!(
             items[1].subtitle(Language::English.texts()),
@@ -261,12 +292,13 @@ mod tests {
     fn a_photo_in_two_roots_is_one() {
         let fs = MemoryFs::empty_files(&["/p/Trip/a.jpg"]);
         let known = HashMap::new();
-        let dates = Dates {
-            known: &known,
+        let kept = Kept {
+            dates: &known,
             ahead: &|_| 0,
+            thumbnails: Path::new("/small"),
         };
         let roots = ["/p".into(), "/p/Trip".into()];
-        let (items, photos) = scan(&fs, &roots, &[], &dates, &mut About::default());
+        let (items, photos) = scan(&fs, &roots, &[], &kept, &mut About::default());
         assert_eq!((items.len(), photos.len()), (1, 1));
     }
 

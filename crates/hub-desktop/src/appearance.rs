@@ -77,6 +77,11 @@ impl Appearance {
         let _ = self.on_reloaded.set(Box::new(handler));
     }
 
+    /// The pictures in it.
+    pub fn artwork(&self) -> &Rc<Artwork> {
+        &self.artwork
+    }
+
     /// The window showing now.
     pub fn window(&self) -> ComponentInstance {
         self.window.borrow().clone_strong()

@@ -72,6 +72,7 @@ mod storage;
 mod surround;
 mod system_sound;
 mod system_update;
+mod thumbnails;
 mod trial;
 mod when;
 

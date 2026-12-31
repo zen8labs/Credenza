@@ -22,7 +22,7 @@ use hub_display::window::front::screen_size;
 use hub_display::window::render::{SlintRenderer, set, shared};
 use hub_display::window::screen::Screen;
 use hub_library::Roots;
-use hub_library::photos::{Dates, Photo};
+use hub_library::photos::{Kept, Photo};
 use hub_players::comic;
 use hub_players::emulator::{Game, Gamepads};
 use hub_players::mpv::{Begin, Watched};
@@ -44,6 +44,7 @@ use crate::players::Players;
 use crate::sounds::Sounds;
 use crate::storage::Storage;
 use crate::system_sound;
+use crate::thumbnails::{self, Possible};
 use crate::when;
 
 /// How large a screen is taken to be if the system does not say.
@@ -1169,6 +1170,8 @@ pub struct Scanned {
     pub covers: Vec<Wanted>,
     /// The photos in which it is still to be read when they were taken.
     pub unread: Vec<Photo>,
+    /// The small pictures there can be of all photos.
+    pub thumbnails: Possible,
     /// Where photos were that were read once.
     pub gone: Vec<PathBuf>,
 }
@@ -1194,6 +1197,7 @@ impl Scan {
             });
         }
         let covers = dirs.comic_covers.clone();
+        let folder = dirs.thumbnails.clone();
         std::thread::Builder::new()
             .name("library-scan".into())
             .spawn(move || {
@@ -1202,17 +1206,20 @@ impl Scan {
                     tracing::error!(%error, "photos are read anew");
                     HashMap::new()
                 });
-                let dates = Dates {
-                    known: &known,
+                let kept = Kept {
+                    dates: &known,
                     ahead: &when::ahead,
+                    thumbnails: &folder,
                 };
-                let found = hub_library::scan(&DesktopFs::new(), &roots, &dates, &|kind| {
+                let found = hub_library::scan(&DesktopFs::new(), &roots, &kept, &|kind| {
                     let _ = sender.send(Message::Begin(kind));
                 });
                 let (library, covers) = covers::fill(&found.library, &covers);
                 let gone = dates::gone(&known, &found.photos, &roots.photos);
-                let mut unread = found.photos;
-                unread.retain(|photo| !photo.is_read);
+                let thumbnails = Possible::of(&found.photos, &folder);
+                let unread = found.photos.iter().filter(|photo| !photo.is_read);
+                let unread: Vec<_> = unread.cloned().collect();
+                let outdated = gone.clone();
                 tracing::info!(
                     items = library.len(),
                     playlists = library.playlists().len(),
@@ -1225,8 +1232,11 @@ impl Scan {
                     library,
                     covers,
                     unread,
+                    thumbnails,
                     gone,
                 })));
+                // Nobody waits for that.
+                thumbnails::remove_outdated(&folder, &found.photos, &outdated);
             })
             .context("starting the library scan")?;
         Ok(Self {

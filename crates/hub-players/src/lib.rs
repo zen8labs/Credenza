@@ -7,6 +7,7 @@
 //! | Videos | [`mpv`] |
 //! | Music | [`music`], the `music-player` |
 //! | Comics | [`comic`], the `comic-reader` |
+//! | Photos | [`photo`], the `photo-viewer` |
 //!
 //! [`compositor`] shows the player of a game in a part of the screen.
 //! [`files`] is no player, but the `file-explorer`, which is started like one.
@@ -28,4 +29,5 @@ pub mod mpv;
 pub mod music;
 pub mod output;
 pub mod pc;
+pub mod photo;
 pub mod retroarch;

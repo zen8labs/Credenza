@@ -25,6 +25,7 @@ use hub_installer::{Change, Codec, End, Installer, Outcome};
 use hub_netmgr::News;
 use hub_players::compositor::Said;
 use hub_players::emulator::Emulators;
+use hub_players::photo::{self, PhotoViewer};
 use hub_store::Settings;
 use hub_traits::{LaunchPlan, Supervisor};
 use slint_interpreter::ComponentHandle;
@@ -49,12 +50,14 @@ use crate::lookups::Lookups;
 use crate::overlay_key::OverlayKey;
 use crate::own_screen::{self, OwnScreen};
 use crate::power;
+use crate::programs::own_program;
 use crate::scans::Scans;
 use crate::session::{Scan, Session};
 use crate::setup::Setup;
 use crate::storage::Storage;
 use crate::system_sound::{self, SystemSound};
 use crate::system_update;
+use crate::thumbnails::Thumbnails;
 
 thread_local! {
     /// The one there is, for what another thread has to say to it.
@@ -80,6 +83,7 @@ pub struct Frontend {
     /// `None` if the desktop shows every window by itself.
     screen: Option<Rc<OwnScreen>>,
     scans: Rc<Scans>,
+    thumbnails: Rc<Thumbnails>,
     lookups: Rc<Lookups>,
     sound: SystemSound,
     connections: Connections,
@@ -129,7 +133,14 @@ impl Frontend {
     ) -> Rc<Self> {
         let lookups = Lookups::new(session.clone(), storage.clone(), dirs.artwork.clone());
         let covers = dirs.comic_covers.clone();
-        let scans = Scans::new(session.clone(), lookups.clone(), supervisor, covers);
+        let thumbnails = Thumbnails::new(
+            appearance.artwork().clone(),
+            supervisor.clone(),
+            PhotoViewer::new(own_program(photo::PROGRAM)),
+            dirs.thumbnails.clone(),
+        );
+        let made = (supervisor, thumbnails.clone());
+        let scans = Scans::new(session.clone(), lookups.clone(), made, covers);
         let sound = SystemSound::open(own_screen::is_all_there_is(), || {
             let _ = slint::invoke_from_event_loop(|| {
                 if let Some(frontend) = FRONTEND.with_borrow(Weak::upgrade) {
@@ -174,6 +185,7 @@ impl Frontend {
             displays: Displays::new(screen.clone()),
             screen,
             scans,
+            thumbnails,
             lookups,
             sound,
             connections,
@@ -262,6 +274,11 @@ impl Frontend {
     /// The scan that runs, and what comes after it.
     pub fn scans(&self) -> &Scans {
         &self.scans
+    }
+
+    /// The small pictures of photos.
+    pub fn thumbnails(&self) -> &Thumbnails {
+        &self.thumbnails
     }
 
     /// What the settings come down to now.

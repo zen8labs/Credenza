@@ -35,6 +35,8 @@ pub struct Dirs {
     pub own_images: PathBuf,
     /// Where covers of comics are kept that were made from them; the same.
     pub comic_covers: PathBuf,
+    /// Where small pictures of photos are kept, made by the photo-viewer.
+    pub thumbnails: PathBuf,
     /// Where the user puts themes.
     pub themes: PathBuf,
     /// Where packed themes are unpacked to.
@@ -100,6 +102,7 @@ impl Dirs {
             artwork: data.join("artwork"),
             own_images: data.join("artwork/own"),
             comic_covers: data.join("artwork/comics"),
+            thumbnails: data.join("artwork/photos"),
             themes: data.join("themes"),
             unpacked: data.join("unpacked"),
             retroarch: own_folder("retroarch"),
@@ -143,6 +146,7 @@ impl Dirs {
             artwork: scratch.join("artwork"),
             own_images: scratch.join("artwork/own"),
             comic_covers: scratch.join("artwork/comics"),
+            thumbnails: scratch.join("artwork/photos"),
             themes,
             unpacked: scratch.join("unpacked"),
             retroarch: scratch.join("retroarch"),

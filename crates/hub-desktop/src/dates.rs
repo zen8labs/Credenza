@@ -101,6 +101,7 @@ mod tests {
         let found = Photo {
             id: ItemId::for_content(hub_core::ContentKind::Photo, Path::new("/a/1.jpg")),
             path: "/a/1.jpg".into(),
+            thumbnail: PathBuf::new(),
             stamp: Stamp::default(),
             is_read: true,
         };
@@ -114,6 +115,7 @@ mod tests {
         let photo = |path: &Path| Photo {
             id: ItemId::for_content(hub_core::ContentKind::Photo, path),
             path: path.into(),
+            thumbnail: PathBuf::new(),
             stamp: Stamp::default(),
             is_read: false,
         };

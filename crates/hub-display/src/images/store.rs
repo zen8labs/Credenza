@@ -62,6 +62,8 @@ impl Purpose {
     }
 }
 
+type OnAbsent = Box<dyn Fn(&Path) -> bool>;
+
 /// Identifies one loaded image.
 pub type Key = (PathBuf, Purpose);
 
@@ -75,6 +77,8 @@ pub struct ImageStore {
     state: RefCell<State>,
     /// Told of every request, to collect what comes of it.
     on_request: OnceCell<Box<dyn Fn()>>,
+    /// Told of files that are not there. Says whether they will be.
+    on_absent: OnceCell<OnAbsent>,
 }
 
 #[derive(Default)]
@@ -87,6 +91,8 @@ struct State {
     /// A counter standing in for time, to order uses.
     clock: u64,
     waiting: HashSet<Key>,
+    /// Files that will be there later, and what for.
+    coming: HashMap<PathBuf, Vec<Purpose>>,
     /// Files that could not be loaded, so they are not tried again.
     failed: HashSet<PathBuf>,
 }
@@ -121,7 +127,35 @@ impl ImageStore {
             results,
             state: RefCell::default(),
             on_request: OnceCell::new(),
+            on_absent: OnceCell::new(),
         })
+    }
+
+    /// Sets what is told of each file that is asked for and is not there, once. It returns
+    /// whether the file will be. Then [`arrived`](Self::arrived) or [`forget`](Self::forget)
+    /// is to follow; until that, the file is not looked for again.
+    pub fn on_absent(&self, handler: impl Fn(&Path) -> bool + 'static) {
+        let _ = self.on_absent.set(Box::new(handler));
+    }
+
+    /// Loads the file at `path`, which was not there and is now. If it `is_there` not, it never
+    /// will be.
+    pub fn arrived(&self, path: &Path, is_there: bool) {
+        let mut state = self.state.borrow_mut();
+        let purposes = state.coming.remove(path);
+        if !is_there {
+            state.failed.insert(path.to_path_buf());
+            return;
+        }
+        drop(state);
+        for purpose in purposes.into_iter().flatten() {
+            self.get(path, purpose);
+        }
+    }
+
+    /// Nobody makes the file at `path` now. It is asked for anew when it is wanted again.
+    pub fn forget(&self, path: &Path) {
+        self.state.borrow_mut().coming.remove(path);
     }
 
     /// Sets what is told of every request, once. The UI makes some while it is being
@@ -154,6 +188,12 @@ impl ImageStore {
             *used = now;
             return Some(image.clone());
         }
+        if let Some(purposes) = state.coming.get_mut(path) {
+            if !purposes.contains(&purpose) {
+                purposes.push(purpose);
+            }
+            return None;
+        }
         if !state.failed.contains(path) && state.waiting.insert(key.clone()) {
             let mut queue = lock(&self.requests.queue);
             queue.keys.push_back((key, state.fine));
@@ -180,7 +220,7 @@ impl ImageStore {
     /// Takes in the images that finished loading, and returns which they are.
     pub fn collect(&self) -> Vec<Key> {
         let mut state = self.state.borrow_mut();
-        let (mut arrived, mut outdated) = (Vec::new(), Vec::new());
+        let (mut arrived, mut outdated, mut absent) = (Vec::new(), Vec::new(), Vec::new());
         for (key, fine, result) in self.results.try_iter() {
             state.waiting.remove(&key);
             if fine != state.fine && result.is_ok() {
@@ -192,6 +232,9 @@ impl ImageStore {
                     state.insert(key.clone(), &image);
                     arrived.push(key);
                 }
+                Err(error) if is_absent(&error) && self.on_absent.get().is_some() => {
+                    absent.push(key);
+                }
                 Err(error) => {
                     tracing::warn!(path = %key.0.display(), "cannot load artwork: {error:#}");
                     state.failed.insert(key.0);
@@ -199,11 +242,41 @@ impl ImageStore {
             }
         }
         drop(state);
+        for (path, purpose) in absent {
+            self.look_out(path, purpose);
+        }
         for (path, purpose) in outdated {
             self.get(&path, purpose);
         }
         arrived
     }
+
+    /// Asks whether the file at `path`, which is not there, will be.
+    fn look_out(&self, path: PathBuf, purpose: Purpose) {
+        let state = self.state.borrow();
+        if state.failed.contains(&path) {
+            return;
+        }
+        let is_known = state.coming.contains_key(&path);
+        drop(state);
+        // It may ask to forget another one.
+        let is_coming = is_known || self.on_absent.get().is_some_and(|will_be| will_be(&path));
+        let mut state = self.state.borrow_mut();
+        if is_coming {
+            let purposes = state.coming.entry(path).or_default();
+            if !purposes.contains(&purpose) {
+                purposes.push(purpose);
+            }
+        } else {
+            tracing::warn!(path = %path.display(), "there is no such artwork");
+            state.failed.insert(path);
+        }
+    }
+}
+
+fn is_absent(error: &anyhow::Error) -> bool {
+    let error = error.downcast_ref::<std::io::Error>();
+    error.is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound)
 }
 
 impl Drop for ImageStore {
@@ -383,6 +456,45 @@ mod tests {
         assert!(wait(&store).is_empty());
         assert!(store.get(&path, Purpose::Card).is_none());
         assert!(!store.is_loading());
+    }
+
+    #[test]
+    fn a_file_that_is_still_to_be_made_is_loaded_once_it_is_there() {
+        let dir = TempDir::new("coming");
+        let [path, never, other] = ["a.png", "b.png", "c.png"].map(|name| dir.0.join(name));
+        let store = ImageStore::start().unwrap();
+        let asked = std::rc::Rc::new(RefCell::new(Vec::new()));
+        let (told, no) = (asked.clone(), other.clone());
+        store.on_absent(move |path| {
+            told.borrow_mut().push(path.to_path_buf());
+            path != no
+        });
+        let ask = |path: &Path| {
+            assert!(store.get(path, Purpose::Card).is_none());
+            assert!(store.get(path, Purpose::Detail).is_none());
+            assert!(wait(&store).is_empty());
+        };
+        for path in [&path, &never, &other, &path] {
+            ask(path);
+        }
+        assert_eq!(*asked.borrow(), [&*path, &*never, &*other]);
+
+        RgbaImage::new(48, 48).save(&path).unwrap();
+        store.arrived(&path, true);
+        let mut loaded = wait(&store);
+        loaded.sort_by_key(|(_, purpose)| *purpose == Purpose::Detail);
+        let both = [Purpose::Card, Purpose::Detail].map(|purpose| (path.clone(), purpose));
+        assert_eq!(loaded, both);
+        store.arrived(&never, false);
+        ask(&never);
+        assert_eq!(asked.borrow().len(), 3);
+
+        // Out of view before it was made, and in view again.
+        let later = dir.0.join("d.png");
+        ask(&later);
+        store.forget(&later);
+        ask(&later);
+        assert_eq!(asked.borrow().len(), 5);
     }
 
     #[test]

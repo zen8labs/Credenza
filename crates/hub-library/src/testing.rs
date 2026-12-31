@@ -9,15 +9,16 @@ use hub_core::Library;
 use hub_traits::{DirEntry, FileSystem, ReadSeek, Stamp, StorageError};
 
 use crate::Roots;
-use crate::photos::Dates;
+use crate::photos::Kept;
 
 /// What is in `roots`, where nothing was read in photos before.
 pub fn scan(fs: &MemoryFs, roots: &Roots) -> Library {
-    let dates = Dates {
-        known: &HashMap::new(),
+    let kept = Kept {
+        dates: &HashMap::new(),
         ahead: &|_| 0,
+        thumbnails: Path::new("/small"),
     };
-    crate::scan(fs, roots, &dates, &|_| {}).library
+    crate::scan(fs, roots, &kept, &|_| {}).library
 }
 
 /// When every file was changed: on the 2nd of January 2001, at 3:04:05.

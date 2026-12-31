@@ -142,7 +142,7 @@ pub struct Playing {
     is_counted: bool,
 }
 
-fn reporter() -> (Reporter, Receiver<Report>) {
+pub(crate) fn reporter() -> (Reporter, Receiver<Report>) {
     let (sender, reports) = channel();
     let report = move |report| {
         // Nobody is left to tell once Hub has ended.
@@ -624,6 +624,9 @@ impl Handoff {
         }
         self.session.set_playing(title, item);
         self.frontend.pause_installs();
+        if own_pace {
+            self.frontend.thumbnails().pause(true);
+        }
         self.devices_timer.stop();
         // Showing an edited theme opens a window, which would be over that of the player.
         self.frontend.appearance().watch_edits(false);
@@ -646,6 +649,7 @@ impl Handoff {
         self.frontend.appearance().watch_edits(true);
         self.devices_timer.restart();
         self.frontend.resume_installs();
+        self.frontend.thumbnails().pause(false);
         self.session.end_playing();
         tracing::info!("input and sound taken back");
     }

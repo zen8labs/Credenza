@@ -40,7 +40,7 @@ use hub_core::{ContentKind, Library};
 use hub_traits::FileSystem;
 
 use about::About;
-use photos::{Dates, Photo};
+use photos::{Kept, Photo};
 pub use roots::Roots;
 
 /// What a scan found.
@@ -55,12 +55,12 @@ pub struct Scanned {
 ///
 /// The result depends only on the files: the same tree gives the same library
 /// in the same order. A file reachable from two roots is listed once. `begin` is told
-/// each content type as its turn comes. Photos are not opened: they are dated by what is known
-/// in `dates`, or else by their names and when the files were changed.
+/// each content type as its turn comes. Photos are not opened: they are dated by what is `kept`
+/// of them, or else by their names and when the files were changed.
 pub fn scan(
     fs: &dyn FileSystem,
     roots: &Roots,
-    dates: &Dates<'_>,
+    kept: &Kept<'_>,
     begin: &dyn Fn(ContentKind),
 ) -> Scanned {
     let mut about = About::default();
@@ -82,7 +82,7 @@ pub fn scan(
     begin(ContentKind::Comic);
     items.extend(comics::scan(fs, &roots.comics, &mut about));
     begin(ContentKind::Photo);
-    let (found, photos) = photos::scan(fs, &roots.photos, &roots.not_photos, dates, &mut about);
+    let (found, photos) = photos::scan(fs, &roots.photos, &roots.not_photos, kept, &mut about);
     items.extend(found);
 
     let mut seen = HashSet::new();

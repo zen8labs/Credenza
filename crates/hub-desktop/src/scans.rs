@@ -16,6 +16,7 @@ use crate::covers::{Making, Wanted};
 use crate::dates::Reading;
 use crate::lookups::Lookups;
 use crate::session::{Scan, Session};
+use crate::thumbnails::Thumbnails;
 use crate::{LOOK_EVERY, SHOW_FOUND_EVERY};
 
 /// The scan that runs, if any, and what comes after it.
@@ -26,6 +27,7 @@ pub struct Scans {
     timer: slint::Timer,
     /// Makes covers.
     supervisor: Rc<dyn Supervisor>,
+    thumbnails: Rc<Thumbnails>,
     /// Where they are kept.
     covers: PathBuf,
     /// Shows them as they come, while some are being made.
@@ -39,11 +41,11 @@ pub struct Scans {
 
 impl Scans {
     /// None yet. After each, `lookups` look for what the library lacks, and `supervisor` has
-    /// covers made in the folder `covers`.
+    /// covers made in the folder `covers`. `thumbnails` are made of photos.
     pub fn new(
         session: Rc<Session>,
         lookups: Rc<Lookups>,
-        supervisor: Rc<dyn Supervisor>,
+        (supervisor, thumbnails): (Rc<dyn Supervisor>, Rc<Thumbnails>),
         covers: PathBuf,
     ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
@@ -52,6 +54,7 @@ impl Scans {
             scan: RefCell::default(),
             timer: slint::Timer::default(),
             supervisor,
+            thumbnails,
             covers,
             covers_timer: RefCell::default(),
             dates_timer: slint::Timer::default(),
@@ -85,6 +88,7 @@ impl Scans {
             let Some(scanned) = scanned else { return };
             scans.timer.stop();
             scans.scan.replace(None);
+            scans.thumbnails.set(scanned.thumbnails);
             scans.session.finish_scan(scanned.library);
             scans.make_covers(scanned.covers);
             scans.session.forget_dates(scanned.gone);
