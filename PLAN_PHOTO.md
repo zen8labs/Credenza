@@ -167,8 +167,9 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 - [x] **2.2 Quét và nhớ.** `photos.rs`, EXIF nền (`kamadak-exif`), bảng mới trong `hub-store`, `FileSystem` cho biết ngày sửa và kích thước.
   *Đạt khi* với 20.000 ảnh, Home hiện chậm thêm không quá 0,3 s, và lần mở thứ hai không đọc EXIF nào.
   *Đo trong máy ảo:* không có ảnh 0,80–0,84 s; 20.000 ảnh lần đầu 1,13 s, các lần sau 0,83 s và không đọc EXIF nào. EXIF của cả 20.000 ảnh đọc xong sau 2,8 s ở nền; mỗi đợt 5.000 ảnh giữ giao diện 50–80 ms, chỉ ở lần đầu.
-- [ ] **2.3 Ảnh thu nhỏ khi cần**, theo 4.3.
+- [x] **2.3 Ảnh thu nhỏ khi cần**, theo 4.3.
   *Đạt khi* màn hình đầu tiên đủ ảnh dưới 2 giây ở lần đầu, và cuộn vẫn đạt mức của 0.3.
+  *Đo trong máy ảo:* 31–34 ảnh 12 MP của màn hình đầu xong sau 0,8–1,1 s. Trong lưới 20.000 ảnh, nhận ảnh đến mất nhiều nhất 10 ms.
 - [x] **2.4 Theme `gallery`.** Ảnh lấp đầy ô vuông, không có chữ dưới từng ảnh, album có tên. Các theme cũ của người dùng vẫn chạy.
   *Đạt khi* theme hỏng thì về theme mặc định, và `credenza theme new --content photos` chạy được.
 - [ ] **2.5 Mở và quay về**, theo 4.4. Nhạc nền không ngắt.
