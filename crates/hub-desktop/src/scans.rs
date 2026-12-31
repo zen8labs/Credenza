@@ -7,11 +7,13 @@ use std::rc::{Rc, Weak};
 use std::sync::mpsc::channel;
 
 use hub_display::window::boot::Stage;
+use hub_library::photos::Photo;
 use hub_metadata::Settings;
 use hub_players::comic;
 use hub_traits::{Ended, Report, Supervisor};
 
 use crate::covers::{Making, Wanted};
+use crate::dates::Reading;
 use crate::lookups::Lookups;
 use crate::session::{Scan, Session};
 use crate::{LOOK_EVERY, SHOW_FOUND_EVERY};
@@ -28,6 +30,8 @@ pub struct Scans {
     covers: PathBuf,
     /// Shows them as they come, while some are being made.
     covers_timer: RefCell<Option<slint::Timer>>,
+    /// Takes in when photos were taken, while that is being read.
+    dates_timer: slint::Timer,
     /// Waits for what the comic-reader knows.
     comics_timer: slint::Timer,
     this: Weak<Self>,
@@ -50,6 +54,7 @@ impl Scans {
             supervisor,
             covers,
             covers_timer: RefCell::default(),
+            dates_timer: slint::Timer::default(),
             comics_timer: slint::Timer::default(),
             this: this.clone(),
         })
@@ -67,6 +72,8 @@ impl Scans {
         // What these find would be lost with the library it is for.
         self.lookups.stop(settings);
         self.covers_timer.replace(None);
+        // Drops what reads, too.
+        self.dates_timer.stop();
         self.session.begin_scan();
         let this = self.this.clone();
         let mut after = Some(after);
@@ -80,6 +87,8 @@ impl Scans {
             scans.scan.replace(None);
             scans.session.finish_scan(scanned.library);
             scans.make_covers(scanned.covers);
+            scans.session.forget_dates(scanned.gone);
+            scans.read_dates(scanned.unread);
             scans.catch_up();
             scans.lookups.start();
             if let Some(after) = after.take() {
@@ -118,6 +127,34 @@ impl Scans {
             }
         });
         self.covers_timer.replace(Some(timer));
+    }
+
+    /// Has photos where they belong once it is read in the `unread` when they were taken.
+    fn read_dates(&self, unread: Vec<Photo>) {
+        if unread.is_empty() {
+            return;
+        }
+        let mut reading = match Reading::start(unread) {
+            Ok(reading) => reading,
+            Err(error) => {
+                tracing::error!("photos stay where they are: {error:#}");
+                return;
+            }
+        };
+        let this = self.this.clone();
+        self.dates_timer
+            .start(slint::TimerMode::Repeated, SHOW_FOUND_EVERY, move || {
+                let Some(scans) = this.upgrade() else {
+                    return;
+                };
+                let (read, is_over) = reading.poll();
+                if !read.is_empty() {
+                    scans.session.add_dates(read);
+                }
+                if is_over {
+                    scans.dates_timer.stop();
+                }
+            });
     }
 
     /// Asks the comic-reader how far comics were read, and takes in what Hub was not told, such

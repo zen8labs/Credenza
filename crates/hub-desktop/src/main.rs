@@ -38,6 +38,7 @@ mod connections;
 #[cfg(target_os = "linux")]
 mod console;
 mod covers;
+mod dates;
 mod dirs;
 mod displays;
 mod drivers;
@@ -271,7 +272,7 @@ fn run_on(
     let remote = remote::hear(&dirs.bus_name);
     tracing::info!(roots = ?setup.roots, "content directories");
     // While the themes are compiled, which takes this thread.
-    let scan = Scan::start(&dirs, setup.roots.clone())?;
+    let scan = Scan::start(&dirs, setup.roots.clone(), storage.store.clone())?;
 
     let input = SharedInput::new();
     // Without a boot screen Hub still works; it just appears later.

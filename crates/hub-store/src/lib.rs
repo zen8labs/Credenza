@@ -15,6 +15,7 @@ mod emulators;
 mod gamepads;
 mod items;
 mod matches;
+mod photos;
 mod players;
 mod progress;
 mod schema;

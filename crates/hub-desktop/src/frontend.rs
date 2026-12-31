@@ -1324,7 +1324,7 @@ impl Frontend {
     /// Scans the chosen folders again, keeping the library until done.
     fn rescan(&self) -> String {
         let setup = self.setup();
-        match Scan::start(&self.dirs, setup.roots) {
+        match Scan::start(&self.dirs, setup.roots, self.storage.store.clone()) {
             Ok(scan) => {
                 self.scans.follow(scan, setup.lookups, || ());
                 String::new()

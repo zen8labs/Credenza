@@ -9,8 +9,9 @@
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
-use hub_traits::{DirEntry, FileSystem, ReadSeek, StorageError};
+use hub_traits::{DirEntry, FileSystem, ReadSeek, Stamp, StorageError};
 
 /// A filesystem over `std::fs`.
 pub struct DesktopFs;
@@ -67,6 +68,17 @@ impl FileSystem for DesktopFs {
         Ok(entries)
     }
 
+    fn stamp(&self, path: &Path) -> Result<Stamp, StorageError> {
+        let file = std::fs::metadata(path).map_err(|e| to_storage_error(path, e))?;
+        let modified = file.modified().map_err(|e| to_storage_error(path, e))?;
+        // One from before the epoch is as good as from then.
+        let modified = modified.duration_since(UNIX_EPOCH).unwrap_or_default();
+        Ok(Stamp {
+            modified: modified.as_secs().try_into().unwrap_or(i64::MAX),
+            size: file.len(),
+        })
+    }
+
     fn write(&self, path: &Path, contents: &[u8]) -> Result<(), StorageError> {
         if let Some(parent) = path.parent()
             && !parent.as_os_str().is_empty()
@@ -99,7 +111,7 @@ impl FileSystem for DesktopFs {
 
 #[cfg(test)]
 mod tests {
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::time::SystemTime;
 
     use super::*;
 

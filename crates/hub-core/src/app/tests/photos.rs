@@ -110,3 +110,24 @@ fn photos_have_no_player_genre_or_rating() {
     ];
     assert_eq!(rows, expected);
 }
+
+#[test]
+fn photos_move_to_where_they_belong_once_that_is_known() {
+    let mut app = photos();
+    press(&mut app, &[PrevTab, PrevTab, Confirm, Right]);
+    assert_eq!(focused_title(&app), "IMG_2");
+    let id = |name: &str| {
+        let items = app.library().items().iter();
+        items.clone().find(|item| item.title == name).unwrap().id
+    };
+    let read = |number| Taken::from_number(number).unwrap();
+    let dates = [
+        (id("scan"), read(20250101120000)),
+        (id("IMG_1"), read(20180101120000)),
+    ];
+    app.set_taken(&HashMap::from(dates));
+    let all = ["scan", "IMG_3", "IMG_2", "DSC1", "DSC2", "IMG_1"];
+    assert_eq!(titles(&app), all);
+    // Whoever looks at them stays with the one they are at.
+    assert_eq!(focused_title(&app), "IMG_2");
+}

@@ -57,6 +57,7 @@ use crate::query::{Collection, Group, GroupKind, Query};
 use crate::settings::{Listing, Looking, Preferences, SettingsPages, SettingsRequest};
 use crate::system::System;
 use crate::system_update::UpdateState;
+use crate::taken::Taken;
 use crate::typing::Typing;
 use crate::view::{ViewEntry, ViewIcon, ViewJump, Zone};
 
@@ -989,6 +990,27 @@ impl AppState {
             }
         }
         self.dress(&changed);
+    }
+
+    /// Takes in when photos were taken, which was read in them.
+    pub fn set_taken(&mut self, read: &HashMap<ItemId, Taken>) {
+        let mut is_other = false;
+        for item in self.layers.scanned.items_mut() {
+            let (Some(read), ItemDetails::Photo { taken, .. }) =
+                (read.get(&item.id), &mut item.details)
+            else {
+                continue;
+            };
+            if *taken != Some(*read) {
+                *taken = Some(*read);
+                item.metadata.year = Some(read.year());
+                is_other = true;
+            }
+        }
+        if is_other {
+            // What is where goes by that.
+            self.derive();
+        }
     }
 
     /// Shows the items in `changed` anew. Only these, as this happens often while more is

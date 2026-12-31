@@ -4,13 +4,14 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Instant;
 
 use anyhow::{Context, Result};
 use hub_core::{
     Adding, AppState, Aspect, BiosQuestion, BiosStage, Bluetooth, Candidate, Capture,
-    CollectionChange, ComicSettings, ContentKind, Displays, Drive, Edits, Filter, Flow,
+    CollectionChange, ComicSettings, ContentKind, Dated, Displays, Drive, Edits, Filter, Flow,
     GameSettings, Group, Hidden, Hub, Installed, ItemDetails, ItemId, KeptItem, Lack, Layout,
     Library, LibraryItem, Listing, Looking, Matches, Member, Metadata, Mode, MusicSettings,
     Network, NowPlaying, Own, Preferences, Question, RETROARCH, Reached, Scope, SettingsRequest,
@@ -21,6 +22,7 @@ use hub_display::window::front::screen_size;
 use hub_display::window::render::{SlintRenderer, set, shared};
 use hub_display::window::screen::Screen;
 use hub_library::Roots;
+use hub_library::photos::{Dates, Photo};
 use hub_players::comic;
 use hub_players::emulator::{Game, Gamepads};
 use hub_players::mpv::{Begin, Watched};
@@ -28,9 +30,11 @@ use hub_players::music::Listening;
 use hub_players::output::play_on;
 use hub_players::pc;
 use hub_players::retroarch::{self, Unplayable};
+use hub_store::Store;
 use hub_traits::{LaunchPlan, Pressed};
 
 use crate::covers::{self, Wanted};
+use crate::dates;
 use crate::dirs::Dirs;
 use crate::fs::DesktopFs;
 use crate::handoff::{Frame, Played, PlayedGame, PlayedVideo, PlayerRequest, now};
@@ -40,6 +44,7 @@ use crate::players::Players;
 use crate::sounds::Sounds;
 use crate::storage::Storage;
 use crate::system_sound;
+use crate::when;
 
 /// How large a screen is taken to be if the system does not say.
 const USUAL_SCREEN: (u32, u32) = (1920, 1080);
@@ -488,6 +493,22 @@ impl Session {
     /// Shows covers that were made for comics.
     pub fn add_covers(&self, covers: HashMap<ItemId, PathBuf>) {
         self.hub.borrow_mut().add_covers(covers);
+    }
+
+    /// Has photos where they belong by when they were taken, and keeps what was read in them.
+    pub fn add_dates(&self, read: Vec<(Photo, Dated)>) {
+        let taken = read.iter();
+        let taken = taken.filter_map(|(photo, dated)| Some((photo.id, dated.taken?)));
+        self.hub.borrow_mut().set_taken(&taken.collect());
+        let read = read.into_iter().map(|(photo, dated)| (photo.path, dated));
+        self.storage.store.keep_dates(read.collect());
+    }
+
+    /// Forgets what was read in photos that are `gone`.
+    pub fn forget_dates(&self, gone: Vec<PathBuf>) {
+        if !gone.is_empty() {
+            self.storage.store.forget_dates(gone);
+        }
     }
 
     /// Shows what services have answered: all of it if `anew`, else more.
@@ -1146,22 +1167,27 @@ pub struct Scanned {
     pub library: Library,
     /// The covers of comics that are to be made.
     pub covers: Vec<Wanted>,
+    /// The photos in which it is still to be read when they were taken.
+    pub unread: Vec<Photo>,
+    /// Where photos were that were read once.
+    pub gone: Vec<PathBuf>,
 }
 
 enum Message {
     Begin(ContentKind),
-    Done(Scanned),
+    Done(Box<Scanned>),
 }
 
 impl Scan {
-    /// Starts scanning `roots`, unless `dirs` has a sample to show instead.
-    pub fn start(dirs: &Dirs, roots: Roots) -> Result<Self> {
+    /// Starts scanning `roots`, unless `dirs` has a sample to show instead. What was read in
+    /// photos before is in `store`.
+    pub fn start(dirs: &Dirs, roots: Roots, store: Arc<Store>) -> Result<Self> {
         let (sender, receiver) = channel();
         if let Some(sample) = &dirs.sample {
-            let _ = sender.send(Message::Done(Scanned {
+            let _ = sender.send(Message::Done(Box::new(Scanned {
                 library: sample.clone(),
-                covers: Vec::new(),
-            }));
+                ..Scanned::default()
+            })));
             return Ok(Self {
                 messages: receiver,
                 current: Cell::new(None),
@@ -1172,18 +1198,35 @@ impl Scan {
             .name("library-scan".into())
             .spawn(move || {
                 let start = Instant::now();
-                let library = hub_library::scan(&DesktopFs::new(), &roots, &|kind| {
+                let known = store.dates().unwrap_or_else(|error| {
+                    tracing::error!(%error, "photos are read anew");
+                    HashMap::new()
+                });
+                let dates = Dates {
+                    known: &known,
+                    ahead: &when::ahead,
+                };
+                let found = hub_library::scan(&DesktopFs::new(), &roots, &dates, &|kind| {
                     let _ = sender.send(Message::Begin(kind));
                 });
-                let (library, covers) = covers::fill(&library, &covers);
+                let (library, covers) = covers::fill(&found.library, &covers);
+                let gone = dates::gone(&known, &found.photos, &roots.photos);
+                let mut unread = found.photos;
+                unread.retain(|photo| !photo.is_read);
                 tracing::info!(
                     items = library.len(),
                     playlists = library.playlists().len(),
+                    unread_photos = unread.len(),
                     elapsed_ms = start.elapsed().as_millis(),
                     "library scanned"
                 );
                 // The window may have closed meanwhile; nobody is waiting then.
-                let _ = sender.send(Message::Done(Scanned { library, covers }));
+                let _ = sender.send(Message::Done(Box::new(Scanned {
+                    library,
+                    covers,
+                    unread,
+                    gone,
+                })));
             })
             .context("starting the library scan")?;
         Ok(Self {
@@ -1197,7 +1240,7 @@ impl Scan {
         loop {
             match self.messages.try_recv() {
                 Ok(Message::Begin(kind)) => self.current.set(Some(kind)),
-                Ok(Message::Done(scanned)) => return Some(scanned),
+                Ok(Message::Done(scanned)) => return Some(*scanned),
                 Err(TryRecvError::Empty) => return None,
                 Err(TryRecvError::Disconnected) => {
                     tracing::error!("the library scan died; showing an empty library");

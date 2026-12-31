@@ -119,7 +119,7 @@ pub use settings::{
 };
 pub use system::{System, thumbnail_name};
 pub use system_update::{SystemUpdate, UpdateRequest, UpdateState, UpdateStep};
-pub use taken::Taken;
+pub use taken::{Dated, Taken};
 pub use time::{ClockStyle, DateStyle, Moment, TimeStyle, TimeZone};
 pub use view::{
     BINDING_CONTRACT_VERSION, Empty, View, ViewCell, ViewChoices, ViewControl, ViewDetail,

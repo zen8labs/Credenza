@@ -1,5 +1,7 @@
 //! When photos were taken.
 
+use hub_traits::Stamp;
+
 use crate::time::Moment;
 
 /// When a photo was taken, by the clock of the camera: a day and a time without a time zone, as
@@ -11,6 +13,15 @@ pub struct Taken {
     day: u8,
     /// Hours, minutes and seconds, as seconds.
     second: u32,
+}
+
+/// What was read in a photo, and in which one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Dated {
+    /// The photo as it was. If it is another one now, this says nothing about it.
+    pub stamp: Stamp,
+    /// When it was taken; `None` if it does not say so.
+    pub taken: Option<Taken>,
 }
 
 const DAY: i64 = 24 * 60 * 60;

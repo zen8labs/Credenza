@@ -27,6 +27,8 @@ pub struct Roots {
     pub consoles: PathBuf,
     /// Directories without movies and shows, even where they are in one of the others.
     pub not_video: Vec<PathBuf>,
+    /// The same for photos.
+    pub not_photos: Vec<PathBuf>,
 }
 
 impl Roots {

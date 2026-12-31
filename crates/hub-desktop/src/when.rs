@@ -18,6 +18,13 @@ pub fn moment(at: SystemTime, zone: Option<TimeZone>) -> Moment {
     }
 }
 
+/// How many seconds the clocks here are ahead of UTC at `at`, which is in seconds since the Unix
+/// epoch.
+pub fn ahead(at: i64) -> i64 {
+    let at = DateTime::from_timestamp(at, 0).unwrap_or_default();
+    at.with_timezone(&Local).offset().local_minus_utc().into()
+}
+
 /// The same for now.
 pub fn now(zone: Option<TimeZone>) -> Moment {
     moment(SystemTime::now(), zone)

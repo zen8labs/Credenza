@@ -32,6 +32,7 @@ use crate::music::{Adding, MusicAction, NowPlaying};
 use crate::progress::{Progress, Reached};
 use crate::query::Group;
 use crate::settings::{Listing, Preferences, SettingsRequest};
+use crate::taken::Taken;
 use crate::view::View;
 
 /// Whether the frontend should keep running after a [`tick`](Hub::tick).
@@ -298,6 +299,12 @@ where
     /// Takes covers of items that had none, and presents them.
     pub fn add_covers(&mut self, covers: HashMap<ItemId, PathBuf>) {
         self.state.add_covers(covers);
+        self.renderer.present(&self.state.view());
+    }
+
+    /// Takes in when photos were taken, which was read in them, and presents the result.
+    pub fn set_taken(&mut self, read: &HashMap<ItemId, Taken>) {
+        self.state.set_taken(read);
         self.renderer.present(&self.state.view());
     }
 

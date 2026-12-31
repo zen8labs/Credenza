@@ -4,6 +4,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+/// What the names of photos that `photo-viewer` can show end in, in small letters.
+pub const EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "jpe", "png", "webp"];
+
 /// What Hub asks `photo-viewer thumbnails` for.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Debug)]
 #[serde(tag = "method", content = "params", rename_all = "kebab-case")]

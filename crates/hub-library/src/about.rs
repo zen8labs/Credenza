@@ -164,7 +164,7 @@ mod tests {
             comics: vec!["/comics".into()],
             ..Roots::default()
         };
-        let library = crate::scan(&fs, &roots, &|_| {});
+        let library = crate::testing::scan(&fs, &roots);
         let about = library.about().iter();
         about
             .map(|(group, said)| {
@@ -257,7 +257,7 @@ mod tests {
             consoles: "/hub".into(),
             ..Roots::default()
         };
-        let library = crate::scan(&fs, &roots, &|_| {});
+        let library = crate::testing::scan(&fs, &roots);
         let snes = Metadata {
             year: Some(1990),
             description: Some("Mine".into()),

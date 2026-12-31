@@ -192,6 +192,14 @@ const STEPS: &[&str] = &[
     // RetroArch again. The emulator itself stays until the user removes it.
     "DELETE FROM player_setting
         WHERE name = 'steady' OR (name = 'emulator' AND value = 'duckstation');",
+    // What was read in a photo that had this time of change, in seconds since the Unix epoch,
+    // and this size: when it was taken, as the digits of that, if it says so.
+    "CREATE TABLE photo (
+        path TEXT PRIMARY KEY,
+        modified INTEGER NOT NULL,
+        size INTEGER NOT NULL,
+        taken INTEGER
+    ) STRICT, WITHOUT ROWID;",
 ];
 
 /// The version of the schema this Hub has.

@@ -4,9 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use hub_picture::compare_names;
-
-/// What the names of photos end in.
-const EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "jpe", "png", "webp"];
+use hub_pipe::photo::EXTENSIONS;
 
 /// The photos that `paths` name, and the one to begin with. A folder stands for all in it and in
 /// its folders. A single file is shown with those beside it.

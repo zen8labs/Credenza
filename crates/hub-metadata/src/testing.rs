@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use hub_traits::{
     Answers, DirEntry, FileSystem, HttpClient, HttpError, HttpResponse, KeptAnswer, ReadSeek,
-    StorageError,
+    Stamp, StorageError,
 };
 
 use crate::client::{Client, Network};
@@ -116,6 +116,11 @@ impl FileSystem for MemoryFs {
 
     fn read_dir(&self, path: &Path) -> Result<Vec<DirEntry>, StorageError> {
         Err(StorageError::NotFound(path.into()))
+    }
+
+    fn stamp(&self, path: &Path) -> Result<Stamp, StorageError> {
+        let size = self.read(path)?.len() as u64;
+        Ok(Stamp { modified: 0, size })
     }
 
     fn write(&self, path: &Path, contents: &[u8]) -> Result<(), StorageError> {

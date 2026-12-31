@@ -39,6 +39,15 @@ pub struct DirEntry {
     pub is_dir: bool,
 }
 
+/// What tells whether a file is still the one it was, without opening it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug)]
+pub struct Stamp {
+    /// When it was changed last, in seconds since the Unix epoch.
+    pub modified: i64,
+    /// How many bytes it has.
+    pub size: u64,
+}
+
 /// An open file, readable from any position.
 pub trait ReadSeek: Read + Seek + Send {}
 
@@ -68,6 +77,11 @@ pub trait FileSystem {
     /// directory is left out, which guarantees that walking a tree terminates;
     /// `path` itself may be such a link.
     fn read_dir(&self, path: &Path) -> Result<Vec<DirEntry>, StorageError>;
+
+    /// The [`Stamp`] of the file at `path`. Fails as [`read`] does.
+    ///
+    /// [`read`]: FileSystem::read
+    fn stamp(&self, path: &Path) -> Result<Stamp, StorageError>;
 
     /// Writes `contents` to `path`, replacing any existing file.
     ///
@@ -123,6 +137,11 @@ mod tests {
                 .collect();
             entries.sort();
             Ok(entries)
+        }
+
+        fn stamp(&self, path: &Path) -> Result<Stamp, StorageError> {
+            let size = self.read(path)?.len() as u64;
+            Ok(Stamp { modified: 0, size })
         }
 
         fn write(&self, path: &Path, contents: &[u8]) -> Result<(), StorageError> {

@@ -187,7 +187,7 @@ impl Preview {
         let mut setup = Setup::new(&storage.settings.borrow(), &dirs.default_roots);
         // Beside the editor.
         setup.display.fullscreen = false;
-        let scan = Scan::start(&dirs, setup.roots.clone())?;
+        let scan = Scan::start(&dirs, setup.roots.clone(), storage.store.clone())?;
         let opened = (storage, setup, scan);
         let app = App::start(
             dirs,

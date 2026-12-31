@@ -831,8 +831,13 @@ impl Collection {
     pub(crate) fn overview_of(group: &Group, library: &Library) -> Overview {
         let items = library.items().iter().filter(|item| group.has(item));
         let mut items: Vec<_> = items.collect();
-        if let Group::Own(_) = group {
-            items.sort_by_key(|item| item.place_in(group));
+        match group {
+            Group::Own(_) => items.sort_by_key(|item| item.place_in(group)),
+            Group::Photos(_) => {
+                let first = Query::group(group.clone());
+                items.sort_by(|a, b| first.compare(a, b));
+            }
+            _ => {}
         }
         let mut overview = Overview::default();
         for item in items {
@@ -877,9 +882,23 @@ impl Collection {
 pub fn auto_collections(library: &Library, kind: ContentKind, texts: &Texts) -> Vec<Collection> {
     let mut groups: BTreeMap<Group, (usize, Overview)> = BTreeMap::new();
     let (mut total, mut all) = (0, Overview::default());
-    for item in library.items().iter().filter(|i| i.kind() == kind) {
+    let mut items: Vec<_> = library
+        .items()
+        .iter()
+        .filter(|i| i.kind() == kind)
+        .collect();
+    if kind == ContentKind::Photo {
+        items.sort_by(|a, b| Query::default().compare(a, b));
+    }
+    for item in &items {
         total += 1;
         all.add(item, false);
+    }
+    if kind == ContentKind::Photo {
+        // An album is shown by its first one, and all of them by the latest.
+        items.reverse();
+    }
+    for item in items {
         let groups_of = Group::of(item).into_iter();
         for group in groups_of.filter(|group| !matches!(group, Group::Own(_))) {
             let one_work = group.is_one_work();

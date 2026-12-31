@@ -164,8 +164,9 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 
 - [x] **2.1 Loại nội dung thứ năm trong lõi.** `ContentKind::Photo`, nhóm album, thứ tự, nhảy tháng, tìm theo album và ngày. Bộ lọc và menu bỏ những gì ảnh không có: thể loại, đánh giá, đã xem.
   *Đạt khi* `ItemId` của bốn loại cũ không đổi, có test.
-- [ ] **2.2 Quét và nhớ.** `photos.rs`, EXIF nền (`kamadak-exif`), bảng mới trong `hub-store`, `FileSystem` cho biết ngày sửa và kích thước.
+- [x] **2.2 Quét và nhớ.** `photos.rs`, EXIF nền (`kamadak-exif`), bảng mới trong `hub-store`, `FileSystem` cho biết ngày sửa và kích thước.
   *Đạt khi* với 20.000 ảnh, Home hiện chậm thêm không quá 0,3 s, và lần mở thứ hai không đọc EXIF nào.
+  *Đo trong máy ảo:* không có ảnh 0,80–0,84 s; 20.000 ảnh lần đầu 1,13 s, các lần sau 0,83 s và không đọc EXIF nào. EXIF của cả 20.000 ảnh đọc xong sau 2,8 s ở nền; mỗi đợt 5.000 ảnh giữ giao diện 50–80 ms, chỉ ở lần đầu.
 - [ ] **2.3 Ảnh thu nhỏ khi cần**, theo 4.3.
   *Đạt khi* màn hình đầu tiên đủ ảnh dưới 2 giây ở lần đầu, và cuộn vẫn đạt mức của 0.3.
 - [x] **2.4 Theme `gallery`.** Ảnh lấp đầy ô vuông, không có chữ dưới từng ảnh, album có tên. Các theme cũ của người dùng vẫn chạy.

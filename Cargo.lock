@@ -2258,7 +2258,9 @@ name = "hub-library"
 version = "0.1.0"
 dependencies = [
  "hub-core",
+ "hub-pipe",
  "hub-traits",
+ "kamadak-exif",
  "lofty",
  "quick-xml",
  "serde",

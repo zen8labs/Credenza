@@ -1,11 +1,27 @@
 //! An in-memory [`FileSystem`] for the scanner tests.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use hub_traits::{DirEntry, FileSystem, ReadSeek, StorageError};
+use hub_core::Library;
+use hub_traits::{DirEntry, FileSystem, ReadSeek, Stamp, StorageError};
+
+use crate::Roots;
+use crate::photos::Dates;
+
+/// What is in `roots`, where nothing was read in photos before.
+pub fn scan(fs: &MemoryFs, roots: &Roots) -> Library {
+    let dates = Dates {
+        known: &HashMap::new(),
+        ahead: &|_| 0,
+    };
+    crate::scan(fs, roots, &dates, &|_| {}).library
+}
+
+/// When every file was changed: on the 2nd of January 2001, at 3:04:05.
+pub const MODIFIED: i64 = 978_404_645;
 
 /// Files by path; directories exist by having something in them.
 #[derive(Default)]
@@ -59,6 +75,14 @@ impl FileSystem for MemoryFs {
             return Err(StorageError::NotFound(path.into()));
         }
         Ok(entries)
+    }
+
+    fn stamp(&self, path: &Path) -> Result<Stamp, StorageError> {
+        let size = self.read(path)?.len() as u64;
+        Ok(Stamp {
+            modified: MODIFIED,
+            size,
+        })
     }
 
     fn write(&self, path: &Path, contents: &[u8]) -> Result<(), StorageError> {
