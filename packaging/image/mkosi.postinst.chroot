@@ -4,7 +4,7 @@ set -euo pipefail
 
 useradd --create-home --comment Credenza credenza
 # Where Credenza looks for content without being told.
-install -d -o credenza -g credenza /home/credenza/{ROMs,Videos,Music,Comics}
+install -d -o credenza -g credenza /home/credenza/{ROMs,Videos,Music,Comics,Pictures}
 passwd --lock credenza >/dev/null
 passwd --lock root >/dev/null
 

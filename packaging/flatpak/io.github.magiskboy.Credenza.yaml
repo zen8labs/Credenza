@@ -157,14 +157,14 @@ modules:
         CARGO_HOME: /run/build/credenza/cargo
     build-commands:
       - cargo build --release --locked -p hub-desktop -p music-player -p comic-reader
-        -p file-explorer
+        -p photo-viewer -p file-explorer
       # Only for a window: the runtime lacks libseat and libinput, which it takes to do without a desktop.
       - cargo build --release --locked -p hub-compositor --no-default-features
       - |
         to=$FLATPAK_DEST/lib/credenza
         install -D -t "$to" target/release/hub-desktop target/release/music-player \
-            target/release/comic-reader target/release/file-explorer \
-            target/release/hub-compositor
+            target/release/comic-reader target/release/photo-viewer \
+            target/release/file-explorer target/release/hub-compositor
         cp -r crates/hub-display/ui "$to/ui"
         cp -r crates/hub-library/consoles "$to/consoles"
         mkdir -p "$FLATPAK_DEST/bin"

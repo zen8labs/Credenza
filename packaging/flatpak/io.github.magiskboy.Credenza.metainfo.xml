@@ -4,12 +4,12 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
   <name>Credenza</name>
-  <summary>Games, videos, music and comics by gamepad</summary>
+  <summary>Games, videos, music, comics and photos by gamepad</summary>
   <developer id="io.github.magiskboy">
     <name>magiskboy</name>
   </developer>
   <description>
-    <p>A launcher for the television. It shows the games, videos, music and comics on your disks,
+    <p>A launcher for the television. It shows the games, videos, music, comics and photos on your disks,
     and opens each in a player that a gamepad controls as well.</p>
   </description>
   <launchable type="desktop-id">io.github.magiskboy.Credenza.desktop</launchable>

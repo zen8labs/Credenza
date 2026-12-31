@@ -3,7 +3,7 @@
 Name:           credenza
 Version:        %{newest}
 Release:        %{number}%{?dist}
-Summary:        A launcher for games, films, music and comics
+Summary:        A launcher for games, films, music, comics and photos
 License:        GPL-3.0-only
 URL:            https://github.com/zen8labs/Credenza
 ExclusiveArch:  x86_64
@@ -35,7 +35,7 @@ Requires:       gstreamer1-plugin-libav
 %global __provides_exclude_from ^/usr/lib/credenza/.*$
 
 %description
-Credenza shows games, films, music and comics on one screen, and starts what plays them.
+Credenza shows games, films, music, comics and photos on one screen, and starts what plays them.
 
 %package retroarch
 Summary:        RetroArch with the cores that Credenza uses
@@ -79,6 +79,7 @@ cp -a %{tree}/. %{buildroot}/
 /usr/lib/credenza/hub-compositor
 /usr/lib/credenza/music-player
 /usr/lib/credenza/comic-reader
+/usr/lib/credenza/photo-viewer
 /usr/lib/credenza/file-explorer
 /usr/lib/credenza/ui
 /usr/lib/credenza/consoles

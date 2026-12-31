@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Credenza
-Comment=Games, videos, music and comics by gamepad
+Comment=Games, videos, music, comics and photos by gamepad
 Exec=credenza
 Icon=io.github.magiskboy.Credenza
 Categories=AudioVideo;Game;

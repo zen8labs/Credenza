@@ -13,7 +13,7 @@ main=$(dirname "$(git -C "$root" rev-parse --path-format=absolute --git-common-d
 work=$root/target/rpm
 version=$(sed -nE '/^\[workspace.package\]/,/^\[/s/^version = "(.*)"$/\1/p' "$root/Cargo.toml")
 
-"$root/scripts/vm/build.sh" build --release --locked -p hub-desktop -p hub-compositor -p music-player -p comic-reader -p file-explorer
+"$root/scripts/vm/build.sh" build --release --locked -p hub-desktop -p hub-compositor -p music-player -p comic-reader -p photo-viewer -p file-explorer
 programs=$main/target/vm/build/release
 # Only what has changed is built again.
 podman run --rm --security-opt label=disable -v "$root:$root" -w "$root" credenza-builder vendor/retroarch/build.sh
@@ -21,7 +21,7 @@ podman run --rm --security-opt label=disable -v "$root:$root" -w "$root" credenz
 rm -rf "$work/tree" "$work/repo"
 to=$work/tree/usr/lib/credenza
 mkdir -p "$to" "$work/repo" "$work/tree/usr/bin" "$work/tree/usr/share/licenses/credenza" "$work/tree/etc/pki/rpm-gpg"
-install -t "$to" "$programs"/{hub-desktop,hub-compositor,music-player,comic-reader,file-explorer}
+install -t "$to" "$programs"/{hub-desktop,hub-compositor,music-player,comic-reader,photo-viewer,file-explorer}
 strip "$to"/*
 cp -r "$root/crates/hub-display/ui" "$root/crates/hub-library/consoles" "$root/target/retroarch" "$to/"
 ln -s ../lib/credenza/hub-desktop "$work/tree/usr/bin/credenza"
