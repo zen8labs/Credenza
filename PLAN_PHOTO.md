@@ -2,7 +2,7 @@
 
 > Viết bằng tiếng Việt như các kế hoạch trước. Mã, chú thích, commit và tài liệu khác vẫn bằng tiếng Anh.
 
-**Trạng thái (2026-12-31):** giai đoạn 0–5 xong, mỗi giai đoạn một nhánh, chưa gộp vào `main`. Còn lại là mục 7 và quyết định về H.265 cho bản image.
+**Trạng thái (2026-12-31):** giai đoạn 0–5 xong, đã gộp vào `main`. Còn lại là mục 7 và quyết định về H.265 cho bản image.
 
 ## 1. Mục tiêu
 
