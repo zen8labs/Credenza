@@ -17,6 +17,8 @@ pub struct Roots {
     pub music: Vec<PathBuf>,
     /// Comic directories.
     pub comics: Vec<PathBuf>,
+    /// Photo directories.
+    pub photos: Vec<PathBuf>,
     /// Directories holding RetroArch `.lpl` playlists.
     pub playlists: Vec<PathBuf>,
     /// RetroArch thumbnail directories.
@@ -28,6 +30,18 @@ pub struct Roots {
 }
 
 impl Roots {
+    /// The directories with content of every type.
+    pub fn content(&self) -> impl Iterator<Item = &PathBuf> {
+        let all = [
+            &self.games,
+            &self.video,
+            &self.music,
+            &self.comics,
+            &self.photos,
+        ];
+        all.into_iter().flatten()
+    }
+
     /// The directories for `of`.
     pub fn of(&mut self, of: FolderUse) -> &mut Vec<PathBuf> {
         match of {
@@ -35,6 +49,7 @@ impl Roots {
             FolderUse::Content(ContentKind::Video) => &mut self.video,
             FolderUse::Content(ContentKind::Music) => &mut self.music,
             FolderUse::Content(ContentKind::Comic) => &mut self.comics,
+            FolderUse::Content(ContentKind::Photo) => &mut self.photos,
             FolderUse::Playlists => &mut self.playlists,
             FolderUse::Thumbnails => &mut self.thumbnails,
         }

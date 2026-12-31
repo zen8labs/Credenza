@@ -71,7 +71,7 @@ fn the_sections_stay_beside_the_page() {
     let sections = pages.view().sections.into_iter();
     let sections: Vec<_> = sections.map(|row| row.label).collect();
     let shared = ["Interface", "Sound", "Input", "Library", "Utilities"];
-    let kinds = ["Games", "Video", "Music", "Comics"];
+    let kinds = ["Games", "Video", "Music", "Comics", "Photos"];
     assert_eq!(sections, [&shared[..], &kinds].concat());
     press(&mut pages, &[Down; 5]);
     let preview = pages.view();

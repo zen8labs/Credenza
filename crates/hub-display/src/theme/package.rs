@@ -83,6 +83,7 @@ enum StoredKind {
     Video,
     Music,
     Comics,
+    Photos,
 }
 
 impl StoredKind {
@@ -92,6 +93,7 @@ impl StoredKind {
             StoredKind::Video => ContentKind::Video,
             StoredKind::Music => ContentKind::Music,
             StoredKind::Comics => ContentKind::Comic,
+            StoredKind::Photos => ContentKind::Photo,
         }
     }
 }

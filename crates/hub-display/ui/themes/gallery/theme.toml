@@ -1,0 +1,45 @@
+# Photos side by side on a dark wall, with nothing written on them. Albums have their name.
+name = "Gallery"
+version = "1.0"
+contract_version = 7
+content = ["photos"]
+
+[fields]
+background = "#101012"
+surface = "#26262a"
+surface-focused = "#3a5a8c"
+text = "#ffffff"
+text-dim = "#a9a9b2"
+accent = "#8fb8ff"
+border = "#5a5a62"
+border-focused = "#ffffff"
+radius = 0
+caption-height = 0
+focus-growth = 0
+motion = 140
+scrim = 0
+detail-placement = "bottom"
+detail-size = 52
+list-detail-placement = "right"
+list-detail-size = 720
+row-detail-placement = "bottom"
+row-detail-size = 52
+
+[fields.gap]
+type = "number"
+value = 6
+configurable = true
+label = "Space between photos"
+min = 0
+max = 24
+step = 2
+
+[fields.collections-view]
+type = "choice"
+value = "grid"
+configurable = true
+
+[fields.items-view]
+type = "choice"
+value = "grid"
+configurable = true

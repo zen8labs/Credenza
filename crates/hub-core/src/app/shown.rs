@@ -6,8 +6,8 @@ use crate::playing::Playing;
 use crate::progress::Reached;
 use crate::view::{Empty, View, ViewDetail, ViewPlaying, ViewShelf, ViewTab, Zone};
 
-use super::AppState;
 use super::cards::CardRef;
+use super::{AppState, OpenList};
 
 /// Lays out what is known, one line per sort of fact: how good, when and what, by
 /// whom, and for how many.
@@ -183,7 +183,7 @@ impl AppState {
                 detail.description = description.cloned().unwrap_or_default();
                 detail.credit = metadata.credit.unwrap_or_default();
                 // The heart is among the facts already.
-                detail.subtitle = item.subtitle(texts);
+                detail.subtitle = item.subtitle_in(&self.settings.preferences().time, texts);
                 detail.location = item.source.display().to_string();
                 metadata.background
             }
@@ -210,9 +210,24 @@ impl AppState {
         Some(detail)
     }
 
-    /// Whether everything on screen is music, whose covers are square.
+    /// Whether everything on screen is music or photos, whose covers are square.
     pub(super) fn square_covers(&self) -> bool {
-        let kind = match &self.open {
+        matches!(
+            self.shown_kind(),
+            Some(ContentKind::Music | ContentKind::Photo)
+        )
+    }
+
+    /// Whether a list of nothing but photos is open.
+    pub(super) fn are_photos(&self) -> bool {
+        let has_albums = |open: &OpenList| open.query.finds_works();
+        self.open.as_ref().is_some_and(|open| !has_albums(open))
+            && self.shown_kind() == Some(ContentKind::Photo)
+    }
+
+    /// The type of everything on screen, if it is one.
+    fn shown_kind(&self) -> Option<ContentKind> {
+        match &self.open {
             Some(open) => {
                 let group = open.whole().group_filter();
                 let own = group.and_then(|group| self.catalog.get(group, None));
@@ -220,8 +235,7 @@ impl AppState {
                 kind.or_else(|| own?.kind)
             }
             None => self.tab_kind(),
-        };
-        kind == Some(ContentKind::Music)
+        }
     }
 
     pub(super) fn empty(&self) -> Option<Empty> {

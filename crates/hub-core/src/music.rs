@@ -100,11 +100,19 @@ pub enum MusicPlace {
     Video,
     /// The comics tab.
     Comics,
+    /// The photos tab.
+    Photos,
 }
 
 impl MusicPlace {
     /// Every one of them.
-    pub const ALL: [Self; 4] = [Self::Everywhere, Self::Games, Self::Video, Self::Comics];
+    pub const ALL: [Self; 5] = [
+        Self::Everywhere,
+        Self::Games,
+        Self::Video,
+        Self::Comics,
+        Self::Photos,
+    ];
 
     /// The place for the tab of a content type, if it has music.
     pub fn of(kind: ContentKind) -> Option<Self> {
@@ -113,13 +121,14 @@ impl MusicPlace {
             ContentKind::Video => Some(Self::Video),
             ContentKind::Music => None,
             ContentKind::Comic => Some(Self::Comics),
+            ContentKind::Photo => Some(Self::Photos),
         }
     }
 }
 
 /// The music chosen for each place.
 #[derive(Clone, PartialEq, Eq, Default, Debug)]
-pub struct Soundtrack([Music; 4]);
+pub struct Soundtrack([Music; MusicPlace::ALL.len()]);
 
 impl Soundtrack {
     /// What is chosen for `place`.

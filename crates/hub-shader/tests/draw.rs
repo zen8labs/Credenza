@@ -158,7 +158,14 @@ fn every_backdrop(api: ContextApi) {
         let drawing = backdrop.drawing().is_some();
         let picture = !matches!(
             backdrop.name(),
-            "cover-flow" | "cinema" | "vinyl" | "bookshelf" | "manga" | "pop-art" | "ps4"
+            "cover-flow"
+                | "gallery"
+                | "cinema"
+                | "vinyl"
+                | "bookshelf"
+                | "manga"
+                | "pop-art"
+                | "ps4"
         );
         assert_eq!(color[1] > 200, drawing, "{}: {color:?}", backdrop.name());
         assert_eq!(color[0] > 20, picture, "{}: {color:?}", backdrop.name());

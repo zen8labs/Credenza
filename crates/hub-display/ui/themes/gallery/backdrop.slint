@@ -1,0 +1,13 @@
+// One dark color, so that nothing changes how the photos look.
+
+import { Theme } from "@credenza/contract.slint";
+
+export component Backdrop inherits Rectangle {
+    in property <image> first;
+    in property <image> second;
+    in property <bool> show-second;
+    in property <bool> has-image;
+    in property <bool> covered;
+
+    background: Theme.background;
+}

@@ -729,6 +729,8 @@ pub struct StartTexts {
     pub play_anew: &'static str,
     /// The same for a game.
     pub start_over: &'static str,
+    /// For photos.
+    pub look: &'static str,
     pub read: &'static str,
     pub read_on: &'static str,
     pub read_anew: &'static str,

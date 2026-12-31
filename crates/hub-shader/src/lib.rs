@@ -37,12 +37,13 @@ pub struct Drawing {
 
 const DRAWING: &str = include_str!("../shaders/drawing.glsl");
 
-static BACKDROPS: [Backdrop; 12] = [
+static BACKDROPS: [Backdrop; 13] = [
     pictures("default", include_str!("../shaders/default.glsl")),
     pictures("netflix", include_str!("../shaders/netflix.glsl")),
     pictures("plex", include_str!("../shaders/plex.glsl")),
     pictures("spotify", include_str!("../shaders/spotify.glsl")),
     pictures("cover-flow", include_str!("../shaders/plain.glsl")),
+    pictures("gallery", include_str!("../shaders/plain.glsl")),
     drawn(
         "ps4",
         include_str!("../shaders/ps4.glsl"),

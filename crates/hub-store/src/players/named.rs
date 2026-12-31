@@ -76,6 +76,7 @@ impl PlayerSetting {
             ContentKind::Video => VIDEOS,
             ContentKind::Music => MUSIC,
             ContentKind::Comic => COMICS,
+            ContentKind::Photo => &[],
         };
         let more = if of_console { CONSOLE } else { &[] };
         let names = names.iter().chain(more);
@@ -137,6 +138,7 @@ impl PlayerSetting {
             ContentKind::Video => video_rows(&players.videos(scope)),
             ContentKind::Music => music_rows(&players.music(scope)),
             ContentKind::Comic => comic_rows(&players.comics(scope)),
+            ContentKind::Photo => Vec::new(),
         }
     }
 
@@ -198,6 +200,7 @@ impl PlayerSetting {
                 store.set_comics(scopes, None, &settings);
                 players.set_comics(scope.clone(), settings);
             }
+            ContentKind::Photo => {}
         }
         Ok(())
     }

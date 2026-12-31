@@ -824,7 +824,7 @@ impl Session {
                 }
             }
             // They draw what is around them in the same window.
-            ContentKind::Comic | ContentKind::Music => {}
+            ContentKind::Comic | ContentKind::Music | ContentKind::Photo => {}
         }
     }
 
@@ -836,6 +836,7 @@ impl Session {
         let mode = Some(mode);
         let kept = self.kept(id);
         match kind {
+            ContentKind::Photo => {}
             ContentKind::Comic => {
                 let settings = ComicSettings {
                     mode,
@@ -1062,6 +1063,7 @@ impl Session {
                     .map(|system| self.plan_game((item, anew), system, &mappings))
                     .and_then(|plan| plan.map_err(|why| unplayable = Some(why)).ok()),
                 ItemDetails::Comic { .. } => Some(players.read((item, anew), by, &mappings)),
+                ItemDetails::Photo { .. } => None,
                 ItemDetails::Music { .. } => {
                     let listening = players.listen(item, by, output, &mappings);
                     opening = Some(listening.opening);
@@ -1075,7 +1077,7 @@ impl Session {
         };
         let plan = plan.map(|plan| match item.kind() {
             ContentKind::Game | ContentKind::Video => play_on(plan, output),
-            ContentKind::Music | ContentKind::Comic => plan,
+            ContentKind::Music | ContentKind::Comic | ContentKind::Photo => plan,
         });
         let Some(plan) = plan else {
             tracing::info!(

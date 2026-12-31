@@ -7,8 +7,8 @@ use crate::captures::Capture;
 use crate::collections::{Contents, Member};
 use crate::language::Texts;
 use crate::layout::{Section, Selector, ViewType, Which};
-use crate::library::{ContentKind, ItemId, Library, LibraryItem};
-use crate::progress::{Found, Progress, Reached};
+use crate::library::{ContentKind, ItemId, LibraryItem};
+use crate::progress::Found;
 use crate::query::{Collection, Group, GroupKind, Key, Query, Sort};
 use crate::text::initial;
 use crate::view::ViewEntry;
@@ -23,6 +23,9 @@ pub(super) enum CardRef<'a> {
     Capture(&'a Capture),
 }
 
+/// How many photos are in a row of a grid.
+const PHOTO_COLUMNS: usize = 8;
+
 fn collection_entry(collection: &Collection, texts: &Texts) -> ViewEntry {
     ViewEntry {
         title: collection.title.clone(),
@@ -31,34 +34,8 @@ fn collection_entry(collection: &Collection, texts: &Texts) -> ViewEntry {
         cover: collection.overview.cover.clone(),
         progress: 0,
         finished: false,
-    }
-}
-
-/// `card` as it is shown, if it is still there.
-fn card_entry(
-    card: &Card,
-    (library, progress): (&Library, &Progress),
-    texts: &Texts,
-) -> Option<ViewEntry> {
-    match card {
-        Card::Collection(collection) => Some(collection_entry(collection, texts)),
-        Card::Item(id) => {
-            let reached = progress.of(*id).unwrap_or_default();
-            library
-                .get(*id)
-                .map(|item| item_entry(item, reached, texts))
-        }
-    }
-}
-
-fn item_entry(item: &LibraryItem, reached: Reached, texts: &Texts) -> ViewEntry {
-    ViewEntry {
-        title: item.title.clone(),
-        badge: (texts.kind)(item.kind()),
-        subtitle: marked(item.subtitle(texts), item.favorite),
-        cover: item.metadata.cover.clone(),
-        progress: reached.percent(),
-        finished: reached.finished,
+        is_collection: true,
+        favorite: collection.favorite,
     }
 }
 
@@ -85,6 +62,8 @@ impl AppState {
     pub(super) fn row_length(&self) -> usize {
         match self.view_type() {
             ViewType::Grid if self.on_captures() => captures::COLUMNS,
+            // The pictures say enough by themselves, without a text.
+            ViewType::Grid if self.are_photos() => PHOTO_COLUMNS,
             ViewType::Grid => self.columns,
             ViewType::List => 1,
             ViewType::Shelf | ViewType::Carousel => self.entries.len().max(1),
@@ -151,6 +130,8 @@ impl AppState {
             Some(open) => self.cards_of(&open.query),
             None => Vec::new(),
         };
+        let entries = cards.iter().filter_map(|(card, _)| self.card_entry(card));
+        let entries = entries.collect();
         let Some(open) = &mut self.open else {
             if let Some(shelf) = self.shelves.get(self.shelf) {
                 self.entries = shelf.entries.clone();
@@ -167,10 +148,7 @@ impl AppState {
             self.entries = Rc::new(cards.collect());
             return;
         };
-        let entries = cards.iter();
-        let entries = entries
-            .filter_map(|(card, _)| card_entry(card, (&self.library, &self.progress), texts));
-        self.entries = Rc::new(entries.collect());
+        self.entries = Rc::new(entries);
         let (cards, sections) = cards.into_iter().unzip();
         open.sections = sections;
         open.choices.take();
@@ -204,7 +182,9 @@ impl AppState {
         let marked = cards.len();
         let items = query.run(&self.library).into_iter();
         if !query.finds_works() {
-            cards.extend(items.map(|item| (Card::Item(item.id), query.section_of(item))));
+            cards.extend(
+                items.map(|item| (Card::Item(item.id), query.section_of(item, self.texts()))),
+            );
             return cards;
         }
         let mut works = HashSet::new();
@@ -229,7 +209,7 @@ impl AppState {
                 Some(_) => continue,
                 None => Card::Item(item.id),
             };
-            cards.push((card, query.section_of(item)));
+            cards.push((card, query.section_of(item, self.texts())));
         }
         // An item can be older than the show it is in, and go by another title.
         if query.sort() != Sort::Natural {
@@ -325,6 +305,28 @@ impl AppState {
         }
     }
 
+    /// `card` as it is shown, if it is still there.
+    fn card_entry(&self, card: &Card) -> Option<ViewEntry> {
+        let texts = self.texts();
+        let id = match card {
+            Card::Collection(collection) => return Some(collection_entry(collection, texts)),
+            Card::Item(id) => *id,
+        };
+        let item = self.library.get(id)?;
+        let reached = self.progress.of(id).unwrap_or_default();
+        let subtitle = item.subtitle_in(&self.settings.preferences().time, texts);
+        Some(ViewEntry {
+            title: item.title.clone(),
+            badge: (texts.kind)(item.kind()),
+            subtitle: marked(subtitle, item.favorite),
+            cover: item.metadata.cover.clone(),
+            progress: reached.percent(),
+            finished: reached.finished,
+            is_collection: false,
+            favorite: item.favorite,
+        })
+    }
+
     /// What a card is sorted by.
     fn key<'a>(&'a self, card: &'a Card) -> Key<'a> {
         match card {
@@ -378,7 +380,6 @@ impl AppState {
     /// Rebuilds the home tab, keeping focus on the same shelf and each shelf's on
     /// the same card.
     fn refresh_shelves(&mut self) {
-        let texts = self.texts();
         let mut shelves = Vec::new();
         let home = &self.shown_layout.home;
         for (index, shelf) in home.iter().enumerate() {
@@ -404,11 +405,11 @@ impl AppState {
                 entries: Rc::new(
                     cards
                         .iter()
-                        .filter_map(|card| card_entry(card, (&self.library, &self.progress), texts))
+                        .filter_map(|card| self.card_entry(card))
                         .collect(),
                 ),
                 square_covers: match &shelf.section {
-                    Section::Groups(_) => cards.iter().all(|card| self.is_music(card)),
+                    Section::Groups(_) => cards.iter().all(|card| self.is_square(card)),
                     Section::Heard | Section::MostHeard => true,
                     _ => false,
                 },
@@ -433,12 +434,12 @@ impl AppState {
         }
     }
 
-    fn is_music(&self, card: &Card) -> bool {
+    fn is_square(&self, card: &Card) -> bool {
         let kind = match card {
             Card::Collection(collection) => collection.kind,
             Card::Item(id) => self.library.get(*id).map(LibraryItem::kind),
         };
-        kind == Some(ContentKind::Music)
+        matches!(kind, Some(ContentKind::Music | ContentKind::Photo))
     }
 
     /// The title and the cards of a section of the home tab.

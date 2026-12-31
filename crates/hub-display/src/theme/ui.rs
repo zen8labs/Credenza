@@ -48,12 +48,13 @@ pub fn built_in(ui: &Path) -> PathBuf {
 
 /// Whose files there is a copy of: Hub's own look, which no theme changes (ADR-0045), and that
 /// of each content type.
-pub const LOOKS: [Option<ContentKind>; 5] = [
+pub const LOOKS: [Option<ContentKind>; 6] = [
     None,
     Some(ContentKind::Game),
     Some(ContentKind::Video),
     Some(ContentKind::Music),
     Some(ContentKind::Comic),
+    Some(ContentKind::Photo),
 ];
 
 /// The place of `look` among the [`LOOKS`].
@@ -68,6 +69,7 @@ pub fn slot(kind: ContentKind) -> &'static str {
         ContentKind::Video => "video",
         ContentKind::Music => "music",
         ContentKind::Comic => "comics",
+        ContentKind::Photo => "photos",
     }
 }
 
@@ -84,6 +86,7 @@ pub fn tokens_of(look: Option<ContentKind>) -> &'static str {
         Some(ContentKind::Video) => "VideoTheme",
         Some(ContentKind::Music) => "MusicTheme",
         Some(ContentKind::Comic) => "ComicsTheme",
+        Some(ContentKind::Photo) => "PhotosTheme",
     }
 }
 
@@ -94,6 +97,7 @@ pub fn own_fields_of(kind: ContentKind) -> &'static str {
         ContentKind::Video => "VideoFields",
         ContentKind::Music => "MusicFields",
         ContentKind::Comic => "ComicsFields",
+        ContentKind::Photo => "PhotosFields",
     }
 }
 
@@ -107,7 +111,7 @@ pub struct Checked {
 
 /// Compiles the window with the theme of each type in `themes`, which are in the
 /// order of [`ContentKind::ALL`], and checks their fields.
-pub fn check(ui: &Path, themes: &[Theme; 4]) -> Result<Checked> {
+pub fn check(ui: &Path, themes: &[Theme; 5]) -> Result<Checked> {
     let files = themes.each_ref();
     let files = files.map(|theme| (theme.dir.as_path(), &theme.fields));
     let definition = compile(ui, files)?;
@@ -150,19 +154,26 @@ fn verify_contract(window: &ComponentInstance) -> Result<()> {
 
 /// The same for themes without fields.
 #[cfg(test)]
-pub fn compile_plain(ui: &Path, themes: [&Path; 4]) -> Result<ComponentDefinition> {
+pub fn compile_plain(ui: &Path, themes: [&Path; 5]) -> Result<ComponentDefinition> {
     let fields = Fields::default();
     compile(ui, themes.map(|dir| (dir, &fields)))
 }
 
 /// Compiles the window from the `ui` directory with the theme of each type in
 /// `themes`: its directory, and its fields. The error lists what is wrong and where.
-fn compile(ui: &Path, themes: [(&Path, &Fields); 4]) -> Result<ComponentDefinition> {
+fn compile(ui: &Path, themes: [(&Path, &Fields); 5]) -> Result<ComponentDefinition> {
     let tokens = fields::tokens(ui)?;
-    let [games, video, music, comics] = themes;
+    let [games, video, music, comics, photos] = themes;
     let hub = Fields::default();
     let built_in = built_in(ui);
-    let looks = [(built_in.as_path(), &hub), games, video, music, comics];
+    let looks = [
+        (built_in.as_path(), &hub),
+        games,
+        video,
+        music,
+        comics,
+        photos,
+    ];
     let files = Files {
         ui: ui.to_path_buf(),
         themes: looks.map(|(dir, _)| dir.to_path_buf()),
@@ -212,9 +223,9 @@ const COPIES: &str = "/hub-copies";
 #[derive(Clone)]
 struct Files {
     ui: PathBuf,
-    themes: [PathBuf; 5],
+    themes: [PathBuf; 6],
     /// The sources with the fields of each theme.
-    fields: [String; 5],
+    fields: [String; 6],
 }
 
 impl Files {
@@ -387,7 +398,7 @@ mod tests {
         for (file, source) in files {
             std::fs::write(dir.join(file), source).unwrap();
         }
-        let result = compile_plain(&source(), [&dir; 4]).map(|_| ());
+        let result = compile_plain(&source(), [&dir; 5]).map(|_| ());
         std::fs::remove_dir_all(&dir).unwrap();
         result
     }
@@ -401,7 +412,7 @@ mod tests {
 
     #[test]
     fn built_in_surfaces_stand_in_for_missing_ones() {
-        compile_plain(&source(), [&built_in(&source()); 4]).unwrap();
+        compile_plain(&source(), [&built_in(&source()); 5]).unwrap();
         compile_theme("empty", &[]).unwrap();
         compile_theme("card", &[("item-card.slint", CARD)]).unwrap();
     }
@@ -439,6 +450,7 @@ mod tests {
                 "carousel",
                 "cinema",
                 "cover-flow",
+                "gallery",
                 "light",
                 "manga",
                 "netflix",
@@ -450,14 +462,14 @@ mod tests {
                 "xbox360",
             ]
         );
-        // Four to a window, each window on a thread of its own.
+        // Five to a window, each window on a thread of its own.
         let names: Vec<_> = names.into_iter().collect();
         std::thread::scope(|scope| {
-            for names in names.chunks(4) {
+            for names in names.chunks(5) {
                 let themes = &themes;
                 scope.spawn(move || {
                     let of = |index: usize| themes.load(&names[index % names.len()]).unwrap();
-                    check(&source(), &[of(0), of(1), of(2), of(3)])
+                    check(&source(), &[of(0), of(1), of(2), of(3), of(4)])
                         .map(|_| ())
                         .unwrap();
                 });
@@ -505,7 +517,7 @@ mod tests {
         let [ui, built_in] = [source(), built_in(&source())];
         let files = Files {
             ui: ui.clone(),
-            themes: [&built_in, &theme, &theme, &theme, &theme].map(PathBuf::clone),
+            themes: [&built_in, &theme, &theme, &theme, &theme, &theme].map(PathBuf::clone),
             fields: Default::default(),
         };
         let of = |slot: &str| {
@@ -514,7 +526,7 @@ mod tests {
         };
         assert_eq!(of("shell"), built_in.join("item-card.slint"));
         assert_eq!(of("games"), theme.join("item-card.slint"));
-        let window = compile_plain(&ui, [&theme; 4]).unwrap();
+        let window = compile_plain(&ui, [&theme; 5]).unwrap();
         assert!(window.global_properties("ShellTheme").is_some());
     }
 
@@ -535,14 +547,17 @@ mod tests {
         };
         let own = || theme("glow = 0.5\nmotto = 'Hi'\ngap = 3");
         let other = || theme("glow = 1\nmotto = 'Ho'");
-        let checked = check(&source(), &[own(), other(), other(), other()]).unwrap();
+        let checked = check(&source(), &[own(), other(), other(), other(), other()]).unwrap();
         let of = |global| {
             let properties = checked.definition.global_properties(global).unwrap();
             properties.map(|(name, _)| name).collect::<Vec<_>>()
         };
         assert_eq!(of("GamesFields"), ["glow", "motto"]);
         // What it does not have, it cannot use.
-        let error = check(&source(), &[own(), theme("glow = 1"), other(), other()]);
+        let error = check(
+            &source(),
+            &[own(), theme("glow = 1"), other(), other(), other()],
+        );
         let error = error.err().unwrap().to_string();
         assert!(error.contains("motto"), "{error}");
         std::fs::remove_dir_all(&dir).unwrap();

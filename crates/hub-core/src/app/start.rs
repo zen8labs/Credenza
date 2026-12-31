@@ -35,7 +35,7 @@ impl AppState {
                 }
                 ContentKind::Video => players.videos_in(&scopes).resume.unwrap_or(true),
                 ContentKind::Comic => true,
-                ContentKind::Music => false,
+                ContentKind::Music | ContentKind::Photo => false,
             }
     }
 
@@ -43,22 +43,22 @@ impl AppState {
     pub(super) fn start_of(&self, item: &LibraryItem) -> Start {
         let texts = &self.texts().start;
         let goes_on = self.goes_on(item);
-        let is_comic = item.kind() == ContentKind::Comic;
-        let label = match (is_comic, goes_on) {
-            (true, true) => texts.read_on,
-            (true, false) => texts.read,
-            (false, true) => texts.resume,
-            (false, false) => texts.play,
+        let label = match (item.kind(), goes_on) {
+            (ContentKind::Photo, _) => texts.look,
+            (ContentKind::Comic, true) => texts.read_on,
+            (ContentKind::Comic, false) => texts.read,
+            (_, true) => texts.resume,
+            (_, false) => texts.play,
         };
         let anew = match item.kind() {
             ContentKind::Game => texts.start_over,
             ContentKind::Comic => texts.read_anew,
-            ContentKind::Video | ContentKind::Music => texts.play_anew,
+            ContentKind::Video | ContentKind::Music | ContentKind::Photo => texts.play_anew,
         };
         let marks = match item.kind() {
             ContentKind::Video => Some([texts.watched, texts.not_watched]),
             ContentKind::Comic => Some([texts.read_all, texts.not_read]),
-            ContentKind::Game | ContentKind::Music => None,
+            ContentKind::Game | ContentKind::Music | ContentKind::Photo => None,
         };
         let is_done = item.status == Status::Done;
         Start {

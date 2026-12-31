@@ -105,7 +105,7 @@ impl Appearance {
     }
 
     /// The view types of the themes.
-    pub fn views(&self) -> [ThemeViews; 4] {
+    pub fn views(&self) -> [ThemeViews; ContentKind::ALL.len()] {
         self.shown.borrow().views()
     }
 

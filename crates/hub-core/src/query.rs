@@ -11,10 +11,14 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use crate::conditions::Conditions;
-use crate::language::Texts;
-use crate::library::{ContentKind, ItemDetails, Library, LibraryItem, Metadata, Rating};
+use crate::language::{Language, Texts};
+use crate::library::{
+    ContentKind, ItemDetails, Library, LibraryItem, Metadata, Rating, last_folder,
+};
 use crate::names::Names;
+use crate::taken::Taken;
 use crate::text::{fold, folded, initial};
+use crate::time::TimeStyle;
 
 /// A metadata value that groups items into a collection.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -37,6 +41,8 @@ pub enum Group {
     },
     /// Issues of one comic series.
     Series(String),
+    /// Photos in one folder, by its path from the one with all photos.
+    Photos(String),
     /// Tracks in a list that is in a file.
     Playlist {
         /// What it is called.
@@ -63,6 +69,8 @@ pub enum GroupKind {
     Album,
     /// Comic series.
     Series,
+    /// Albums of photos.
+    Photos,
     /// Lists of tracks in files.
     Playlist,
     /// The user's own.
@@ -77,12 +85,13 @@ impl GroupKind {
             GroupKind::Movies | GroupKind::Show => ContentKind::Video,
             GroupKind::Artist | GroupKind::Album | GroupKind::Playlist => ContentKind::Music,
             GroupKind::Series => ContentKind::Comic,
+            GroupKind::Photos => ContentKind::Photo,
             GroupKind::Own => return None,
         })
     }
 
     /// Every sort.
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::System,
         Self::Movies,
         Self::Show,
@@ -90,6 +99,7 @@ impl GroupKind {
         Self::Artist,
         Self::Album,
         Self::Series,
+        Self::Photos,
         Self::Own,
     ];
 }
@@ -104,6 +114,7 @@ impl Group {
             Group::Artist(_) => GroupKind::Artist,
             Group::Album { .. } => GroupKind::Album,
             Group::Series(_) => GroupKind::Series,
+            Group::Photos(_) => GroupKind::Photos,
             Group::Playlist { .. } => GroupKind::Playlist,
             Group::Own(_) => GroupKind::Own,
         }
@@ -120,6 +131,7 @@ impl Group {
             Group::System(name) | Group::Show(name) | Group::Artist(name) | Group::Series(name) => {
                 name.clone()
             }
+            Group::Photos(folder) => last_folder(folder).into(),
             Group::Playlist { name, .. } | Group::Own(name) => name.clone(),
             Group::Movies => (texts.groups)(GroupKind::Movies).into(),
             Group::Album { album, artist } => match artist {
@@ -136,6 +148,7 @@ impl Group {
                 Some(name)
             }
             Group::Album { album, .. } => Some(album),
+            Group::Photos(folder) => Some(last_folder(folder)),
             Group::Playlist { name, .. } | Group::Own(name) => Some(name),
             Group::Movies => None,
         }
@@ -154,6 +167,7 @@ impl Group {
                 album: name,
             },
             Group::Series(_) => Group::Series(name),
+            Group::Photos(_) => Group::Photos(name),
             Group::Playlist { file, .. } => Group::Playlist {
                 file: file.clone(),
                 name,
@@ -174,17 +188,20 @@ impl Group {
     }
 
     /// Whether its items go by its name, so that they are in another group once it has a new
-    /// one. Consoles and all movies only look different then, as emulators go by the console,
-    /// and artists are called what their tracks say.
+    /// one. Consoles, all movies and albums of photos only look different then, as emulators go
+    /// by the console and photos by their folder, and artists are called what their tracks say.
     pub(crate) fn is_by_name(&self) -> bool {
-        !matches!(self, Group::System(_) | Group::Movies | Group::Artist(_))
+        !matches!(
+            self,
+            Group::System(_) | Group::Movies | Group::Artist(_) | Group::Photos(_)
+        )
     }
 
-    /// Whether the members are parts of one work.
+    /// Whether the members are parts of one work, as which photos of one album count.
     pub(crate) fn is_one_work(&self) -> bool {
         matches!(
             self,
-            Group::Show(_) | Group::Album { .. } | Group::Series(_)
+            Group::Show(_) | Group::Album { .. } | Group::Series(_) | Group::Photos(_)
         )
     }
 
@@ -206,6 +223,9 @@ impl Group {
             (Group::Show(name), ItemDetails::Video { show, .. }) => show.as_ref() == Some(name),
             (Group::Series(name), ItemDetails::Comic { series, .. }) => {
                 series.as_ref() == Some(name)
+            }
+            (Group::Photos(folder), ItemDetails::Photo { album, .. }) => {
+                album.as_ref() == Some(folder)
             }
             (
                 group @ (Group::Artist(_) | Group::Album { .. }),
@@ -253,6 +273,9 @@ impl Group {
             ItemDetails::Comic { series, .. } => {
                 series.clone().map(Group::Series).into_iter().collect()
             }
+            ItemDetails::Photo { album, .. } => {
+                album.clone().map(Group::Photos).into_iter().collect()
+            }
         }
     }
 }
@@ -261,7 +284,8 @@ impl Group {
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Sort {
     /// The content's own order: season/episode, disc/track, issue number;
-    /// title where a type has none.
+    /// title where a type has none. Photos are as they were taken within an album, and the
+    /// latest first elsewhere.
     #[default]
     Natural,
     /// Title, A to Z.
@@ -481,8 +505,15 @@ impl Query {
     }
 
     /// Which section of the list `item` is in, going by what the list is ordered by.
-    pub(crate) fn section_of(&self, item: &LibraryItem) -> String {
-        // Ordered by how well they match, and then by title.
+    pub(crate) fn section_of(&self, item: &LibraryItem, texts: &Texts) -> String {
+        if let ItemDetails::Photo { taken, .. } = &item.details
+            && matches!(self.sort, Sort::Natural | Sort::YearDesc)
+        {
+            return taken.map_or("—".into(), |taken| {
+                let month = texts.dates.months[taken.month() as usize - 1];
+                format!("{month} {}", taken.year())
+            });
+        }
         if self.sort != Sort::Natural || !self.text.is_empty() {
             return Key::of(item).section(self.sort);
         }
@@ -495,6 +526,7 @@ impl Query {
                 ..
             } => album_artist.as_ref().or(artist.as_ref()),
             ItemDetails::Comic { series, .. } => series.as_ref(),
+            ItemDetails::Photo { .. } => None,
         };
         initial(of.map_or(item.sorted_by(), |of| of))
     }
@@ -527,9 +559,13 @@ impl Query {
             let mut found: Vec<_> = found.collect();
             if self.sort == Sort::Natural {
                 found.sort_by(|(a, x), (b, y)| {
-                    a.cmp(b)
-                        .then_with(|| compare_text(x.sorted_by(), y.sorted_by()))
-                        .then_with(|| x.source.cmp(&y.source))
+                    a.cmp(b).then_with(|| {
+                        if are_photos(x, y) {
+                            return self.compare(x, y);
+                        }
+                        compare_text(x.sorted_by(), y.sorted_by())
+                            .then_with(|| x.source.cmp(&y.source))
+                    })
                 });
                 return found.into_iter().map(|(_, item)| item).collect();
             }
@@ -546,7 +582,14 @@ impl Query {
     pub(crate) fn compare(&self, a: &LibraryItem, b: &LibraryItem) -> Ordering {
         let primary = match self.sort {
             Sort::Natural => {
-                natural_order(a, b).then_with(|| compare_text(a.sorted_by(), b.sorted_by()))
+                let order =
+                    natural_order(a, b).then_with(|| compare_text(a.sorted_by(), b.sorted_by()));
+                let in_album = matches!(self.group, Some(Group::Photos(_)));
+                if are_photos(a, b) && !in_album {
+                    order.reverse()
+                } else {
+                    order
+                }
             }
             sort => Key::of(a).compare(&Key::of(b), sort),
         };
@@ -554,11 +597,17 @@ impl Query {
     }
 }
 
+fn are_photos(a: &LibraryItem, b: &LibraryItem) -> bool {
+    [a, b].map(LibraryItem::kind) == [ContentKind::Photo; 2]
+}
+
 /// What something in a list is sorted by.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Key<'a> {
     pub(crate) title: &'a str,
     pub(crate) year: Option<u32>,
+    /// When in that year, which is known of photos.
+    pub(crate) taken: Option<Taken>,
     /// What people think of it, in percent.
     pub(crate) rating: Option<u8>,
 }
@@ -568,6 +617,10 @@ impl<'a> Key<'a> {
         Self {
             title: item.sorted_by(),
             year: item.metadata.year,
+            taken: match &item.details {
+                ItemDetails::Photo { taken, .. } => *taken,
+                _ => None,
+            },
             rating: item.metadata.rating.as_ref().map(Rating::percent),
         }
     }
@@ -578,6 +631,7 @@ impl<'a> Key<'a> {
         Self {
             title: &collection.title,
             year: overview.years.map(|(_, last)| last),
+            taken: None,
             rating: overview.rating.as_ref().map(Rating::percent),
         }
     }
@@ -588,7 +642,7 @@ impl<'a> Key<'a> {
             Sort::Natural | Sort::TitleAsc => Ordering::Equal,
             Sort::TitleDesc => compare_text(other.title, self.title),
             // `None < Some(_)`, so reversing puts unknown years last.
-            Sort::YearDesc => other.year.cmp(&self.year),
+            Sort::YearDesc => (other.year, other.taken).cmp(&(self.year, self.taken)),
             Sort::RatingDesc => other.rating.cmp(&self.rating),
         };
         primary.then_with(|| compare_text(self.title, other.title))
@@ -640,6 +694,18 @@ impl Search {
                 ..
             } => place(&[artist, album_artist, album]),
             ItemDetails::Comic { series, .. } => place(&[series]),
+            // All folders it is in, and the day as numbers and as words.
+            ItemDetails::Photo { album, taken } => {
+                let day = taken.map(|taken| {
+                    let (iso, month) = (TimeStyle::default(), taken.month() as usize - 1);
+                    let names = Language::ALL.iter();
+                    let names = names.map(|language| language.texts().dates.months[month]);
+                    let names: Vec<_> = names.collect();
+                    let texts = Language::default().texts();
+                    format!("{} {}", iso.day(&taken.moment(), texts), names.join(" "))
+                });
+                place(&[album, &day])
+            }
         };
         let mut words = self.words.iter();
         if !words.all(|word| title.contains(word) || place.contains(word)) {
@@ -870,6 +936,7 @@ fn rank(group: &Group) -> u8 {
         | Group::Movies
         | Group::Playlist { .. }
         | Group::Series(_)
+        | Group::Photos(_)
         | Group::Own(_) => 0,
         Group::Show(_) | Group::Artist(_) => 1,
         Group::Album { .. } => 2,
@@ -878,7 +945,7 @@ fn rank(group: &Group) -> u8 {
 
 /// Compares two items in their content's own order.
 fn natural_order(a: &LibraryItem, b: &LibraryItem) -> Ordering {
-    use ItemDetails::{Comic, Game, Music, Video};
+    use ItemDetails::{Comic, Game, Music, Photo, Video};
     match (&a.details, &b.details) {
         (
             Video {
@@ -927,6 +994,7 @@ fn natural_order(a: &LibraryItem, b: &LibraryItem) -> Ordering {
             },
         ) => compare_optional(series_a.as_deref(), series_b.as_deref())
             .then_with(|| compare_optional(number_a.as_deref(), number_b.as_deref())),
+        (Photo { taken: taken_a, .. }, Photo { taken: taken_b, .. }) => taken_a.cmp(taken_b),
         (Game { .. }, Game { .. }) => Ordering::Equal,
         _ => a.kind().cmp(&b.kind()),
     }

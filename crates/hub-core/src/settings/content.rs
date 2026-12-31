@@ -44,6 +44,7 @@ impl SettingsPages {
             }
             ContentKind::Music => rows.extend(self.track_rows()),
             ContentKind::Comic => rows.extend(self.comic_rows()),
+            ContentKind::Photo => {}
         }
         rows
     }

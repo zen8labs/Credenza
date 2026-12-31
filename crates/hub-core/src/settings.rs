@@ -277,11 +277,12 @@ pub enum FolderUse {
 
 impl FolderUse {
     /// Every use.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Content(ContentKind::Game),
         Self::Content(ContentKind::Video),
         Self::Content(ContentKind::Music),
         Self::Content(ContentKind::Comic),
+        Self::Content(ContentKind::Photo),
         Self::Playlists,
         Self::Thumbnails,
     ];

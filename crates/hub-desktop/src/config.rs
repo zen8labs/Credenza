@@ -210,6 +210,7 @@ impl Setting {
                     MusicPlace::Games => "games",
                     MusicPlace::Video => "video",
                     MusicPlace::Comics => "comics",
+                    MusicPlace::Photos => "photos",
                 };
                 format!("background-music.{place}")
             }

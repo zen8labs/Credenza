@@ -14,7 +14,7 @@ use super::AppState;
 #[derive(Default)]
 pub(super) struct Catalog {
     /// For each type everything there is, if there is anything, and then what the scanners found.
-    found: [Vec<Collection>; 4],
+    found: [Vec<Collection>; ContentKind::ALL.len()],
     /// Where among them each one is.
     places: BTreeMap<Group, (usize, usize)>,
     /// The user's own, by title.
@@ -26,7 +26,7 @@ struct Parts {
     /// All of it.
     all: Collection,
     /// What of it is of each type, where there is something to show.
-    of_kind: [Option<Collection>; 4],
+    of_kind: [Option<Collection>; ContentKind::ALL.len()],
 }
 
 impl Catalog {

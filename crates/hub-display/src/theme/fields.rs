@@ -688,7 +688,7 @@ mod tests {
     fn fields_are_checked_against_the_ui() {
         let ui = ui::source();
         let tokens = tokens(&ui).unwrap();
-        let definition = ui::compile_plain(&ui, [&ui::built_in(&ui); 4]).unwrap();
+        let definition = ui::compile_plain(&ui, [&ui::built_in(&ui); 5]).unwrap();
         let declared = definition.global_properties("MusicTheme").unwrap();
         let declared: BTreeSet<_> = declared.map(|(name, _)| name).collect();
         assert_eq!(tokens, declared);

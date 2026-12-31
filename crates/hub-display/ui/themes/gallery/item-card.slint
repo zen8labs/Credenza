@@ -1,0 +1,64 @@
+// A photo that fills its place, or an album with its name over the lower end of its cover.
+
+import { CardData, Theme } from "@credenza/contract.slint";
+
+export component ItemCard inherits Rectangle {
+    in property <CardData> data;
+    in property <bool> focused;
+    in property <bool> active;
+
+    if !data.blank: Rectangle {
+        // Also while the photo is not there yet.
+        background: Theme.surface;
+
+        if data.has-cover: Image {
+            width: 100%;
+            height: 100%;
+            source: data.cover;
+            image-fit: cover;
+        }
+        if data.collection: Rectangle {
+            y: parent.height - self.height;
+            height: min(parent.height, 92px);
+            background: @linear-gradient(180deg, #00000000 0%, #000000d0 70%);
+
+            VerticalLayout {
+                x: 12px;
+                width: parent.width - 24px;
+                padding-bottom: 10px;
+                alignment: end;
+                spacing: 1px;
+
+                Text {
+                    text: data.title;
+                    color: Theme.text;
+                    font-size: Theme.font-title;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+                Text {
+                    text: data.subtitle;
+                    color: #ffffffc0;
+                    font-size: Theme.font-badge;
+                    overflow: elide;
+                }
+            }
+        }
+        if data.favorite && !data.collection: Text {
+            x: parent.width - self.width - 8px;
+            y: parent.height - self.height - 6px;
+            text: "♥";
+            color: white;
+            font-size: 18px;
+        }
+        // Dark inside of light, to be seen on any photo.
+        if root.focused: Rectangle {
+            border-width: 6px;
+            border-color: #000000a0;
+        }
+        if root.focused: Rectangle {
+            border-width: 4px;
+            border-color: root.active ? Theme.border-focused : Theme.border;
+        }
+    }
+}

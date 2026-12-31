@@ -29,7 +29,7 @@ pub const FOLDER: &str = "Credenza";
 /// The folder in there for what shows Hub itself.
 const OF_HUB: &str = "Credenza";
 /// The folders for each type of content. Not in the language of the interface, which can change.
-pub const KINDS: [&str; 4] = ["Games", "Video", "Music", "Comics"];
+pub const KINDS: [&str; 5] = ["Games", "Video", "Music", "Comics", "Photos"];
 /// The longest name a folder gets, in characters. File systems allow 255 bytes.
 const LONGEST_NAME: usize = 60;
 /// How long the sound that a video begins takes, which is not to be in it.
@@ -308,12 +308,13 @@ fn folder(shown: Option<&(Option<ContentKind>, String)>) -> PathBuf {
     let Some((kind, title)) = shown else {
         return OF_HUB.into();
     };
-    let [games, video, music, comics] = KINDS;
+    let [games, video, music, comics, photos] = KINDS;
     let kind = kind.map_or("", |kind| match kind {
         ContentKind::Game => games,
         ContentKind::Video => video,
         ContentKind::Music => music,
         ContentKind::Comic => comics,
+        ContentKind::Photo => photos,
     });
     Path::new(kind).join(name(title))
 }

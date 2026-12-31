@@ -41,9 +41,12 @@ import { Fields as MusicFields } from "@music/theme/fields.slint";
 import { Page as ComicsPage } from "@comics/credenza/page.slint";
 import { Theme as ComicsTheme } from "@comics/credenza/tokens.slint";
 import { Fields as ComicsFields } from "@comics/theme/fields.slint";
+import { Page as PhotosPage } from "@photos/credenza/page.slint";
+import { Theme as PhotosTheme } from "@photos/credenza/tokens.slint";
+import { Fields as PhotosFields } from "@photos/theme/fields.slint";
 
 // Read and set by the adapter.
-export { Contract, Scene, Frame, Mouse, Palette, Shading, Texts, ShellTheme, GamesTheme, VideoTheme, MusicTheme, ComicsTheme, GamesFields, VideoFields, MusicFields, ComicsFields }
+export { Contract, Scene, Frame, Mouse, Palette, Shading, Texts, ShellTheme, GamesTheme, VideoTheme, MusicTheme, ComicsTheme, PhotosTheme, GamesFields, VideoFields, MusicFields, ComicsFields, PhotosFields }
 
 export component HubWindow inherits Window {
     // A key was pressed, or repeats as it is held. What it does is up to hub-input.
@@ -55,13 +58,13 @@ export component HubWindow inherits Window {
     icon: @image-url("icon.svg");
     preferred-width: 1280px;
     preferred-height: 800px;
-    background: Frame.theme == "games" ? GamesTheme.background : Frame.theme == "video" ? VideoTheme.background : Frame.theme == "music" ? MusicTheme.background : Frame.theme == "comics" ? ComicsTheme.background : ShellTheme.background;
-    default-font-family: Frame.theme == "games" ? GamesTheme.font-family : Frame.theme == "video" ? VideoTheme.font-family : Frame.theme == "music" ? MusicTheme.font-family : Frame.theme == "comics" ? ComicsTheme.font-family : ShellTheme.font-family;
+    background: Frame.theme == "games" ? GamesTheme.background : Frame.theme == "video" ? VideoTheme.background : Frame.theme == "music" ? MusicTheme.background : Frame.theme == "comics" ? ComicsTheme.background : Frame.theme == "photos" ? PhotosTheme.background : ShellTheme.background;
+    default-font-family: Frame.theme == "games" ? GamesTheme.font-family : Frame.theme == "video" ? VideoTheme.font-family : Frame.theme == "music" ? MusicTheme.font-family : Frame.theme == "comics" ? ComicsTheme.font-family : Frame.theme == "photos" ? PhotosTheme.font-family : ShellTheme.font-family;
     forward-focus: scope;
 
     // The backdrop for the shaders. It moves as that of the built-in theme does.
-    property <duration> fade: Frame.theme == "games" ? GamesTheme.fade : Frame.theme == "video" ? VideoTheme.fade : Frame.theme == "music" ? MusicTheme.fade : Frame.theme == "comics" ? ComicsTheme.fade : ShellTheme.fade;
-    property <duration> motion: Frame.theme == "games" ? GamesTheme.motion : Frame.theme == "video" ? VideoTheme.motion : Frame.theme == "music" ? MusicTheme.motion : Frame.theme == "comics" ? ComicsTheme.motion : ShellTheme.motion;
+    property <duration> fade: Frame.theme == "games" ? GamesTheme.fade : Frame.theme == "video" ? VideoTheme.fade : Frame.theme == "music" ? MusicTheme.fade : Frame.theme == "comics" ? ComicsTheme.fade : Frame.theme == "photos" ? PhotosTheme.fade : ShellTheme.fade;
+    property <duration> motion: Frame.theme == "games" ? GamesTheme.motion : Frame.theme == "video" ? VideoTheme.motion : Frame.theme == "music" ? MusicTheme.motion : Frame.theme == "comics" ? ComicsTheme.motion : Frame.theme == "photos" ? PhotosTheme.motion : ShellTheme.motion;
     property <float> blend: Frame.backdrop-second ? 1 : 0;
     animate blend { duration: root.fade; easing: ease-in-out; }
     property <float> zoom-first: Frame.backdrop-second ? 1.05 : 1;
@@ -75,8 +78,8 @@ export component HubWindow inherits Window {
     out property <Shade> shade: {
         theme: Frame.theme,
         background: root.background,
-        surface: Frame.theme == "games" ? GamesTheme.surface : Frame.theme == "video" ? VideoTheme.surface : Frame.theme == "music" ? MusicTheme.surface : Frame.theme == "comics" ? ComicsTheme.surface : ShellTheme.surface,
-        scrim: Frame.theme == "games" ? GamesTheme.scrim : Frame.theme == "video" ? VideoTheme.scrim : Frame.theme == "music" ? MusicTheme.scrim : Frame.theme == "comics" ? ComicsTheme.scrim : ShellTheme.scrim,
+        surface: Frame.theme == "games" ? GamesTheme.surface : Frame.theme == "video" ? VideoTheme.surface : Frame.theme == "music" ? MusicTheme.surface : Frame.theme == "comics" ? ComicsTheme.surface : Frame.theme == "photos" ? PhotosTheme.surface : ShellTheme.surface,
+        scrim: Frame.theme == "games" ? GamesTheme.scrim : Frame.theme == "video" ? VideoTheme.scrim : Frame.theme == "music" ? MusicTheme.scrim : Frame.theme == "comics" ? ComicsTheme.scrim : Frame.theme == "photos" ? PhotosTheme.scrim : ShellTheme.scrim,
         first: Frame.backdrop-a,
         second: Frame.backdrop-b,
         frost-first: Scene.first,
@@ -91,7 +94,7 @@ export component HubWindow inherits Window {
         bar: { x: 0px, y: 0px, width: root.width, height: Glass.bar-height },
         sheet: Frame.zone == "panel" || Frame.in-menu ? Glass.sheet : { x: 0px, y: 0px, width: 0px, height: 0px },
     };
-    property <bool> shaded: Frame.theme == "games" ? Shading.games : Frame.theme == "video" ? Shading.video : Frame.theme == "music" ? Shading.music : Frame.theme == "comics" ? Shading.comics : Shading.shell;
+    property <bool> shaded: Frame.theme == "games" ? Shading.games : Frame.theme == "video" ? Shading.video : Frame.theme == "music" ? Shading.music : Frame.theme == "comics" ? Shading.comics : Frame.theme == "photos" ? Shading.photos : Shading.shell;
     changed shaded => { Shading.on = self.shaded; }
 
     changed width => {
@@ -103,7 +106,7 @@ export component HubWindow inherits Window {
         root.resized();
     }
     // Of the page showing, for the glass over it.
-    property <color> accent: Frame.theme == "games" ? GamesTheme.accent : Frame.theme == "video" ? VideoTheme.accent : Frame.theme == "music" ? MusicTheme.accent : Frame.theme == "comics" ? ComicsTheme.accent : Palette.text;
+    property <color> accent: Frame.theme == "games" ? GamesTheme.accent : Frame.theme == "video" ? VideoTheme.accent : Frame.theme == "music" ? MusicTheme.accent : Frame.theme == "comics" ? ComicsTheme.accent : Frame.theme == "photos" ? PhotosTheme.accent : Palette.text;
     changed background => { Glass.page = self.background; }
     changed accent => { Glass.accent = self.accent; }
     // The cards and the backdrop of Hub's own pages are those of the built-in theme, in the
@@ -187,6 +190,11 @@ export component HubWindow inherits Window {
             top: scope.top;
         }
         if Frame.theme == "comics": ComicsPage {
+            width: 100%;
+            height: 100%;
+            top: scope.top;
+        }
+        if Frame.theme == "photos": PhotosPage {
             width: 100%;
             height: 100%;
             top: scope.top;

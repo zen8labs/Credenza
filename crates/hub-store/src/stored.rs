@@ -33,10 +33,10 @@ macro_rules! same {
 }
 
 same!(StoredStatus, Status, New Begun Done);
-same!(StoredKind, ContentKind, Game Video Music Comic);
+same!(StoredKind, ContentKind, Game Video Music Comic Photo);
 same!(StoredView, ViewType, Grid List Shelf Carousel);
 same!(StoredSort, Sort, Natural TitleAsc TitleDesc YearDesc RatingDesc);
-same!(StoredGroupKind, GroupKind, System Movies Show Artist Album Series Playlist Own);
+same!(StoredGroupKind, GroupKind, System Movies Show Artist Album Series Photos Playlist Own);
 
 /// A content type in the name of a setting, or in a column.
 pub(crate) fn kind_key(kind: ContentKind) -> &'static str {
@@ -45,6 +45,7 @@ pub(crate) fn kind_key(kind: ContentKind) -> &'static str {
         ContentKind::Video => "video",
         ContentKind::Music => "music",
         ContentKind::Comic => "comic",
+        ContentKind::Photo => "photo",
     }
 }
 
@@ -86,6 +87,9 @@ pub(crate) enum StoredGroup {
     Series {
         name: String,
     },
+    Photos {
+        folder: String,
+    },
     /// Without a file, a collection of the user, which only playlists were once.
     Playlist {
         name: String,
@@ -106,6 +110,7 @@ impl From<StoredGroup> for Group {
                 album: name,
             },
             StoredGroup::Series { name } => Group::Series(name),
+            StoredGroup::Photos { folder } => Group::Photos(folder),
             StoredGroup::Playlist {
                 name,
                 file: Some(file),
@@ -127,6 +132,7 @@ impl From<Group> for StoredGroup {
                 artist,
             },
             Group::Series(name) => StoredGroup::Series { name },
+            Group::Photos(folder) => StoredGroup::Photos { folder },
             Group::Playlist { name, file } => StoredGroup::Playlist {
                 name,
                 file: Some(file),

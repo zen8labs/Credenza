@@ -25,7 +25,8 @@ Usage: credenza [--data-dir <dir>] [--windowed | --fullscreen] [<command>]
 
 Without a command, Credenza is started, or shown if it runs already.
 
-  open <tab>                       show a tab: home, games, video, music, comics, captures, settings
+  open <tab>                       show a tab: home, games, video, music, comics, photos,
+                                   captures, settings
   play <file> [--wait]             play something from the library, and wait until that is over
   scan                             look for new content, and wait until that is done
   status [--json]                  say whether Credenza runs, and what plays

@@ -196,7 +196,7 @@ fn a_collection_keeps_what_it_has_under_another_name() {
     }]);
     app.set_own(own.clone());
     let mut edits = Edits::default();
-    press(&mut app, &[PrevTab, PrevTab, Right, Right, Right, Right]);
+    press(&mut app, &[&[PrevTab; 3][..], &[Right; 4]].concat());
     let all = ["All Comics", "Kept", "Akira", "Bone", "Bone Vol 2"];
     assert_eq!(titles(&app), all);
 
@@ -216,11 +216,14 @@ fn a_collection_keeps_what_it_has_under_another_name() {
     assert_eq!(app.view().view_type, ViewType::List);
     press(&mut app, &[Back, Left, Left, Left, Confirm]);
     assert_eq!(titles(&app), ["Bone Vol 2 2"], "the filter follows");
-    press(&mut app, &[Back, NextTab, NextTab]);
+    press(&mut app, &[Back, NextTab, NextTab, NextTab]);
     assert_eq!(app.view().shelves[0].title, "Zot");
 
     // The name of the other makes them one.
-    press(&mut app, &[PrevTab, PrevTab, Right, Right, Right, Menu]);
+    press(
+        &mut app,
+        &[&[PrevTab; 3][..], &[Right; 3], &[Menu]].concat(),
+    );
     press(&mut app, &[Down, Down, Confirm]);
     enter(&mut app, &mut edits, &[Confirm, Confirm], Some("Bone"));
     press(&mut app, &[Menu]);
@@ -277,7 +280,7 @@ fn a_series_and_a_comic_are_set_up_in_their_menus() {
         let rows = listed(app).into_iter();
         rows.map(|row| row.value).collect()
     };
-    press(&mut app, &[PrevTab, PrevTab, Right, Menu]);
+    press(&mut app, &[PrevTab, PrevTab, PrevTab, Right, Menu]);
     assert_eq!(app.view().settings.unwrap().sections[1].label, "Reader");
     press(&mut app, &[Down, Confirm]);
     assert_eq!(values(&app)[..7], ["Not set"; 7]);

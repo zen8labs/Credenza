@@ -137,6 +137,7 @@ fn music_is_a_file_or_a_folder() {
         "Games Default",
         "Video Default",
         "Comics Default",
+        "Photos Default",
     ];
     assert_eq!(labels(&pages), places);
     press(&mut pages, &[Down, Confirm]);

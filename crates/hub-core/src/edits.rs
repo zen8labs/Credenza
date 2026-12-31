@@ -73,14 +73,13 @@ impl Field {
     /// Whether items of `kind` have it.
     pub(crate) fn is_of(self, kind: ContentKind) -> bool {
         match self {
-            Self::Title
-            | Self::SortTitle
+            Self::Title | Self::Description => true,
+            Self::SortTitle
             | Self::Year
             | Self::Genre
             | Self::Publisher
-            | Self::Description
             | Self::Cover
-            | Self::Background => true,
+            | Self::Background => kind != ContentKind::Photo,
             Self::Region | Self::Developer | Self::Players => kind == ContentKind::Game,
             Self::Show | Self::Season | Self::Episode => kind == ContentKind::Video,
             Self::Artist | Self::AlbumArtist | Self::Album | Self::Disc | Self::Track => {
@@ -592,6 +591,10 @@ mod tests {
             ContentKind::Comic => ItemDetails::Comic {
                 series: None,
                 number: None,
+            },
+            ContentKind::Photo => ItemDetails::Photo {
+                album: None,
+                taken: None,
             },
         }
     }

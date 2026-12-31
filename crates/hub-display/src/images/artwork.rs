@@ -46,7 +46,7 @@ pub struct Artwork {
     music: RefCell<Option<PathBuf>>,
     backdrop: RefCell<Backdrop>,
     /// Whether each of the [`LOOKS`] wants pictures behind the screen to be sharp.
-    sharp: Cell<[bool; 5]>,
+    sharp: Cell<[bool; LOOKS.len()]>,
     collect_timer: slint::Timer,
     backdrop_timer: slint::Timer,
     /// Handed to the timers, which must not keep this alive.
@@ -454,6 +454,14 @@ fn card(store: &ImageStore, shelf: usize, index: usize, entry: Option<&ViewEntry
         (
             "finished",
             Value::Bool(entry.is_some_and(|entry| entry.finished)),
+        ),
+        (
+            "collection",
+            Value::Bool(entry.is_some_and(|entry| entry.is_collection)),
+        ),
+        (
+            "favorite",
+            Value::Bool(entry.is_some_and(|entry| entry.favorite)),
         ),
         ("blank", Value::Bool(entry.is_none())),
     ])

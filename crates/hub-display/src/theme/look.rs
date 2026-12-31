@@ -26,6 +26,7 @@ pub fn default_theme(kind: ContentKind) -> &'static str {
         ContentKind::Video => "netflix",
         ContentKind::Music => "spotify",
         ContentKind::Comic => "bookshelf",
+        ContentKind::Photo => "gallery",
     }
 }
 
@@ -43,9 +44,9 @@ pub struct Look {
     ui: PathBuf,
     themes: Themes,
     /// The names, in the order of [`ContentKind::ALL`].
-    names: [String; 4],
+    names: [String; ContentKind::ALL.len()],
     /// Which of them `CREDENZA_THEME` sets.
-    locked: [bool; 4],
+    locked: [bool; ContentKind::ALL.len()],
     /// What the user changed about themes, each by the type and its name.
     changes: BTreeMap<(ContentKind, String), Changes>,
 }
@@ -74,7 +75,7 @@ impl Look {
             ui,
             themes,
             names: ContentKind::ALL.map(|kind| name(kind).to_string()),
-            locked: [false; 4],
+            locked: [false; ContentKind::ALL.len()],
             changes: BTreeMap::new(),
         };
         for name in forced.split(',').filter(|name| !name.is_empty()) {
@@ -154,7 +155,7 @@ impl Look {
     }
 
     /// The view types of each theme; all for one that does not work.
-    pub fn views(&self) -> [ThemeViews; 4] {
+    pub fn views(&self) -> [ThemeViews; ContentKind::ALL.len()] {
         ContentKind::ALL.map(|kind| {
             let about = self.about(self.theme(kind));
             about.map_or_else(|_| ThemeViews::default(), |about| about.fields.views())
@@ -208,8 +209,8 @@ impl Look {
     }
 
     fn check(&self) -> Result<ui::Checked> {
-        let [games, video, music, comics] = ContentKind::ALL.map(|kind| self.load(kind));
-        ui::check(&self.ui, &[games?, video?, music?, comics?])
+        let [games, video, music, comics, photos] = ContentKind::ALL.map(|kind| self.load(kind));
+        ui::check(&self.ui, &[games?, video?, music?, comics?, photos?])
     }
 
     /// Opens a window in the themes.
@@ -308,7 +309,7 @@ mod tests {
                 unpacked: PathBuf::new(),
             },
             names: ContentKind::ALL.map(|kind| default_theme(kind).to_string()),
-            locked: [false; 4],
+            locked: [false; ContentKind::ALL.len()],
             changes: BTreeMap::new(),
         }
     }
@@ -400,13 +401,20 @@ mod tests {
         let chosen = look
             .with(ContentKind::Game, "typo")
             .with(ContentKind::Music, "red")
-            .with(ContentKind::Comic, "syntax");
+            .with(ContentKind::Comic, "syntax")
+            .with(ContentKind::Photo, "typo");
         let (working, notices) = chosen.working(texts());
         assert_eq!(working.theme(ContentKind::Music), "red");
-        for kind in [ContentKind::Game, ContentKind::Video, ContentKind::Comic] {
+        let others = [
+            ContentKind::Game,
+            ContentKind::Video,
+            ContentKind::Comic,
+            ContentKind::Photo,
+        ];
+        for kind in others {
             assert!(working.is_default(kind), "{kind:?}");
         }
-        assert_eq!(notices.len(), 2);
+        assert_eq!(notices.len(), 3);
         assert!(notices[0].contains("typo") && notices[1].contains("syntax"));
         assert!(working.check().is_ok());
         remove(&look);

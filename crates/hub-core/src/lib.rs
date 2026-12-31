@@ -57,6 +57,7 @@ pub mod query;
 pub mod settings;
 mod system;
 mod system_update;
+mod taken;
 mod text;
 mod time;
 mod typing;
@@ -118,6 +119,7 @@ pub use settings::{
 };
 pub use system::{System, thumbnail_name};
 pub use system_update::{SystemUpdate, UpdateRequest, UpdateState, UpdateStep};
+pub use taken::Taken;
 pub use time::{ClockStyle, DateStyle, Moment, TimeStyle, TimeZone};
 pub use view::{
     BINDING_CONTRACT_VERSION, Empty, View, ViewCell, ViewChoices, ViewControl, ViewDetail,

@@ -1,0 +1,112 @@
+use super::*;
+use crate::taken::Taken;
+use crate::time::DateStyle;
+
+/// Photos in two trips, whose folders have the same name, and one in none.
+fn photos() -> AppState {
+    let photo = |album: Option<&str>, name: &str, taken: Option<i64>| {
+        let details = ItemDetails::Photo {
+            album: album.map(Into::into),
+            taken: taken.and_then(Taken::from_number),
+        };
+        let path = format!("/p/{}/{name}", album.unwrap_or_default());
+        LibraryItem::new(name, path, None, details)
+    };
+    let (old, new) = (Some("2019/Đà Lạt"), Some("2024/Đà Lạt"));
+    AppState::new(Library::from_items(vec![
+        photo(old, "DSC2", Some(20190501080000)),
+        photo(old, "DSC1", Some(20190501090000)),
+        photo(new, "IMG_1", Some(20240611100000)),
+        photo(new, "IMG_2", Some(20240612070000)),
+        photo(new, "IMG_3", Some(20240703070000)),
+        photo(None, "scan", None),
+    ]))
+}
+
+#[test]
+fn all_photos_begin_with_the_latest_and_an_album_with_the_first() {
+    let mut app = photos();
+    press(&mut app, &[PrevTab, PrevTab]);
+    let entries = app.view().entries;
+    let albums = entries.iter().map(|card| {
+        let subtitle = card.subtitle.clone();
+        (card.title.clone(), subtitle)
+    });
+    let expected = [
+        ("All Photos", "6 items"),
+        ("Đà Lạt", "2 items"),
+        ("Đà Lạt", "3 items"),
+    ];
+    let expected = expected.map(|(title, items)| (title.to_string(), items.to_string()));
+    assert_eq!(albums.collect::<Vec<_>>(), expected);
+
+    press(&mut app, &[Confirm]);
+    let all = ["IMG_3", "IMG_2", "IMG_1", "DSC1", "DSC2", "scan"];
+    assert_eq!(titles(&app), all);
+    // By the month.
+    press(&mut app, &[NavInput::NextSection]);
+    assert_eq!(focused_title(&app), "IMG_2");
+    press(&mut app, &[NavInput::NextSection]);
+    assert_eq!(focused_title(&app), "DSC1");
+    press(&mut app, &[NavInput::NextSection]);
+    assert_eq!(focused_title(&app), "scan");
+
+    press(&mut app, &[Back, Right, Confirm]);
+    assert_eq!(titles(&app), ["DSC2", "DSC1"]);
+    assert_eq!(app.view().heading, "Photos · Đà Lạt");
+    let detail = app.view().detail.unwrap();
+    assert_eq!(detail.subtitle, "Đà Lạt · 2019-05-01");
+    assert_eq!((detail.action, &*detail.facts), ("Open", ""));
+    let mut preferences = app.preferences().clone();
+    preferences.time.date = DateStyle::DayFirst;
+    app.set_preferences(preferences);
+    assert_eq!(app.view().entries[0].subtitle, "Đà Lạt · 1 May 2019");
+}
+
+#[test]
+fn photos_are_found_by_their_album_and_their_day() {
+    let mut app = photos();
+    let found = |app: &mut AppState, text: &str| {
+        app.handle_input(NavInput::Search);
+        app.edit_text(text);
+        let found = titles(app).join(" ");
+        press(app, &[Back]);
+        found
+    };
+    for (text, expected) in [
+        ("da lat", "IMG_3 IMG_2 IMG_1 DSC1 DSC2"),
+        ("da lat 2024", "IMG_3 IMG_2 IMG_1"),
+        ("2024-06", "IMG_2 IMG_1"),
+        ("jun 2024", "IMG_2 IMG_1"),
+        ("img_2", "IMG_2"),
+    ] {
+        assert_eq!(found(&mut app, text), expected, "{text}");
+    }
+}
+
+#[test]
+fn photos_have_no_player_genre_or_rating() {
+    let mut app = photos();
+    press(&mut app, &[PrevTab, PrevTab, Confirm, Menu]);
+    let settings = app.view().settings.unwrap();
+    let rows = settings.sections.iter().map(|row| &*row.label);
+    let expected = ["Open", "Details", "Favorite", "Add to collection", "Hide"];
+    assert_eq!(rows.collect::<Vec<_>>(), expected);
+    press(&mut app, &[Down, Confirm]);
+    let rows = listed(&app).into_iter().map(|row| row.label);
+    assert_eq!(rows.collect::<Vec<_>>(), ["Title", "Description"]);
+
+    press(&mut app, &[Menu, Filter]);
+    let rows = app.view().panel.unwrap().rows.into_iter();
+    let rows: Vec<_> = rows.map(|row| row.label).collect();
+    let expected = [
+        "Type",
+        "Collection",
+        "Favorites",
+        "Show",
+        "Sort",
+        "Layout",
+        "Save as collection",
+    ];
+    assert_eq!(rows, expected);
+}

@@ -1,4 +1,4 @@
-A theme changes how one tab of Credenza looks: games, video, music or comics. It can be as small as a few colors, or replace all seven surfaces that a page is made of. To use themes, see [Themes](Themes).
+A theme changes how one tab of Credenza looks: games, video, music, comics or photos. It can be as small as a few colors, or replace all seven surfaces that a page is made of. To use themes, see [Themes](Themes).
 
 Surfaces are written in [Slint](https://slint.dev). Credenza loads them while it runs, so you do not have to build anything: save a file, and the window shows the change.
 
@@ -38,7 +38,7 @@ There are also two small [example themes](Example-Themes): one only sets colors,
 
 | | |
 |---|---|
-| `credenza theme new <name>` | Create a theme. `--content video` says what it is for: `games`, `video`, `music`, `comics`, or several with commas. `--from <theme>` starts with a copy, `--in <folder>` puts it somewhere else than your `themes` folder |
+| `credenza theme new <name>` | Create a theme. `--content video` says what it is for: `games`, `video`, `music`, `comics`, `photos`, or several with commas. `--from <theme>` starts with a copy, `--in <folder>` puts it somewhere else than your `themes` folder |
 | `credenza theme check <folder or .zip>` | List mistakes, with file and line |
 | `credenza theme preview <folder>` | Show it with a sample library. Your own library and settings are not touched |
 | `credenza theme preview <folder> --screenshots` | Write a picture of every screen instead |
@@ -52,6 +52,7 @@ These themes can be copied with `--from`:
 | Video | `netflix`, `plex`, `cinema` |
 | Music | `spotify`, `cover-flow`, `vinyl` |
 | Comics | `bookshelf`, `manga`, `pop-art` |
+| Photos | `gallery` |
 
 ## Files
 
@@ -103,7 +104,7 @@ name = "My theme"
 version = "1.0"
 author = "Me"            # optional
 contract_version = 7     # the version of the contract the theme is made for
-content = ["video"]      # optional: "games", "video", "music", "comics"; all if left out
+content = ["video"]      # optional: "games", "video", "music", "comics", "photos"; all if left out
 
 [fields]
 background = "#14110f"

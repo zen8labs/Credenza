@@ -35,6 +35,10 @@ export struct CardData {
     // whether they are through with it.
     progress: float,
     finished: bool,
+    // Whether it is a collection, such as an album, or else a single item; and whether it is
+    // marked as a favorite, which its subtitle says too.
+    collection: bool,
+    favorite: bool,
     // Not a card: a spacer padding a partial last row, so card widths stay even,
     // or a place beyond the ends of a shelf.
     blank: bool,

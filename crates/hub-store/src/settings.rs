@@ -596,6 +596,7 @@ fn folders_name(of: FolderUse) -> &'static str {
         FolderUse::Content(ContentKind::Video) => "folders.video",
         FolderUse::Content(ContentKind::Music) => "folders.music",
         FolderUse::Content(ContentKind::Comic) => "folders.comic",
+        FolderUse::Content(ContentKind::Photo) => "folders.photo",
         FolderUse::Playlists => "folders.playlists",
         FolderUse::Thumbnails => "folders.thumbnails",
     }
@@ -607,6 +608,7 @@ fn music_name(place: MusicPlace) -> &'static str {
         MusicPlace::Games => "music.game",
         MusicPlace::Video => "music.video",
         MusicPlace::Comics => "music.comic",
+        MusicPlace::Photos => "music.photo",
     }
 }
 
@@ -788,6 +790,7 @@ pub(crate) mod tests {
             Music::Off,
             Music::Default,
             Music::Own("/c.ogg".into()),
+            Music::Own("/d".into()),
         ];
         for (place, music) in MusicPlace::ALL.into_iter().zip(&choices) {
             settings.set_music(place, music).unwrap();

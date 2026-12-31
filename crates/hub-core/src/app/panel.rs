@@ -298,7 +298,10 @@ impl AppState {
                     .into()
             }
             PanelRow::Sort => {
+                // Nobody rates photos.
+                let is_rated = kind != Some(ContentKind::Photo);
                 let sorts = Sort::ALL.into_iter();
+                let sorts = sorts.filter(|sort| is_rated || *sort != Sort::RatingDesc);
                 let sorts =
                     sorts.map(|sort| ((texts.sort)(sort).into(), query.clone().sorted(sort)));
                 sorts.collect()

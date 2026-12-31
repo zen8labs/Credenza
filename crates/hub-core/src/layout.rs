@@ -213,7 +213,7 @@ pub struct Layout {
     /// Where the cards of collections are, if not in the usual places.
     pub places: Vec<(Which, Places)>,
     /// What the theme of each type has for that.
-    pub themes: Box<[ThemeViews; 4]>,
+    pub themes: Box<[ThemeViews; ContentKind::ALL.len()]>,
 }
 
 impl Layout {

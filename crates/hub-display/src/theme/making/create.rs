@@ -181,6 +181,7 @@ fn example(kind: ContentKind) -> &'static str {
         ContentKind::Video => "netflix",
         ContentKind::Music => "spotify",
         ContentKind::Comic => "bookshelf",
+        ContentKind::Photo => "gallery",
     }
 }
 
@@ -274,7 +275,7 @@ mod tests {
     fn the_reference_is_complete() {
         let reference = reference();
         let ui = ui::source();
-        let window = ui::compile_plain(&ui, [&ui::built_in(&ui); 4]).unwrap();
+        let window = ui::compile_plain(&ui, [&ui::built_in(&ui); 5]).unwrap();
         let tokens = window.global_properties("GamesTheme").unwrap();
         for (token, _) in tokens {
             assert!(reference.contains(&format!("`{token}`")), "{token}");

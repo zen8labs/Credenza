@@ -16,6 +16,8 @@ use crate::genres::Genre;
 use crate::language::Texts;
 use crate::progress::Progress;
 use crate::query::{Group, Query};
+use crate::taken::Taken;
+use crate::time::TimeStyle;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -30,15 +32,18 @@ pub enum ContentKind {
     Music,
     /// A comic archive (CBZ) — the first-party comic-reader.
     Comic,
+    /// A photo — the first-party photo-viewer.
+    Photo,
 }
 
 impl ContentKind {
     /// Every kind, in the order the frontend presents them.
-    pub const ALL: [ContentKind; 4] = [
+    pub const ALL: [ContentKind; 5] = [
         ContentKind::Game,
         ContentKind::Video,
         ContentKind::Music,
         ContentKind::Comic,
+        ContentKind::Photo,
     ];
 
     /// What identifies it in an [`ItemId`]. Never changes, unlike what is on the screen.
@@ -48,6 +53,7 @@ impl ContentKind {
             ContentKind::Video => "Video",
             ContentKind::Music => "Music",
             ContentKind::Comic => "Comic",
+            ContentKind::Photo => "Photo",
         }
     }
 }
@@ -146,6 +152,14 @@ pub enum ItemDetails {
         series: Option<String>,
         /// Issue number. Text, because `1.5` and `Annual 1` are real issues.
         number: Option<String>,
+    },
+    /// A photo.
+    Photo {
+        /// The album it is in: the path of its folder, from the one with all photos. Two folders
+        /// of the same name are two albums.
+        album: Option<String>,
+        /// When it was taken, as far as that is known.
+        taken: Option<Taken>,
     },
 }
 
@@ -346,6 +360,11 @@ impl LibraryItem {
     /// A short line placing the item: its console, episode, artist or issue.
     /// Empty when nothing is known.
     pub fn subtitle(&self, texts: &Texts) -> String {
+        self.subtitle_in(&TimeStyle::default(), texts)
+    }
+
+    /// The same with dates in this style.
+    pub(crate) fn subtitle_in(&self, times: &TimeStyle, texts: &Texts) -> String {
         match &self.details {
             ItemDetails::Game { system, region } => join([Some(system.clone()), region.clone()]),
             ItemDetails::Video {
@@ -369,6 +388,10 @@ impl LibraryItem {
             ItemDetails::Comic { series, number } => {
                 join([series.clone(), number.as_ref().map(|n| format!("#{n}"))])
             }
+            ItemDetails::Photo { album, taken } => join([
+                album.as_deref().map(|album| last_folder(album).into()),
+                taken.map(|taken| times.day(&taken.moment(), texts)),
+            ]),
         }
     }
 }
@@ -381,8 +404,14 @@ impl ItemDetails {
             ItemDetails::Video { .. } => ContentKind::Video,
             ItemDetails::Music { .. } => ContentKind::Music,
             ItemDetails::Comic { .. } => ContentKind::Comic,
+            ItemDetails::Photo { .. } => ContentKind::Photo,
         }
     }
+}
+
+/// What an album of photos is called, by the path of its folder.
+pub(crate) fn last_folder(album: &str) -> &str {
+    album.rsplit('/').next().unwrap_or(album)
 }
 
 /// Joins the parts that are present with the UI's separator.
@@ -648,5 +677,6 @@ mod tests {
         assert_eq!(id(ContentKind::Video), 0xecd6f69481d4710);
         assert_eq!(id(ContentKind::Music), 0x5e2670db54519578);
         assert_eq!(id(ContentKind::Comic), 0x5c96bd3f8c75745e);
+        assert_eq!(id(ContentKind::Photo), 0x8c32d8f1160928b9);
     }
 }

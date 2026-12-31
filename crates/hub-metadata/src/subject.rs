@@ -116,6 +116,8 @@ impl Subject {
                     year: known.year,
                 })
             }
+            // Of what the user has photos of, nobody else is to know.
+            ItemDetails::Photo { .. } => None,
             ItemDetails::Comic { series, .. } => {
                 let name = series.clone()?;
                 (!described && !about_series).then_some(Subject::Series { name, year: None })

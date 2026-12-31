@@ -117,8 +117,8 @@ fn the_music_that_plays_can_be_controlled_from_the_tabs() {
     press(&mut app, &[Left]);
     assert_eq!(app.view().zone, Zone::Tabs);
     // Or on from the last tab before that of the settings.
-    press(&mut app, &[Right; 4]);
-    assert_eq!((zone(&app), app.view().active_tab), ((Zone::Music, 0), 3));
+    press(&mut app, &[Right; 5]);
+    assert_eq!((zone(&app), app.view().active_tab), ((Zone::Music, 0), 4));
     press(&mut app, &[NavInput::Scroll(Way::Up), Back]);
     assert_eq!(app.view().zone, Zone::Tabs, "going back is not leaving");
     press(&mut app, &[Up, Down]);

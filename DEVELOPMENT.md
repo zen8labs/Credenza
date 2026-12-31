@@ -22,7 +22,7 @@ It says what holds and why, in short; measurements and what was tried for each d
 
 ```sh
 make retroarch    # into target/retroarch; downloads about 300 MB the first time
-make run          # builds Hub and its four programs, and opens Hub in a window
+make run          # builds Hub and its five programs, and opens Hub in a window
 make check        # before committing: format, clippy and all tests
 ```
 

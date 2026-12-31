@@ -350,8 +350,7 @@ impl Frontend {
             SettingsRequest::Rescan => self.rescan(),
             SettingsRequest::OpenFiles => {
                 let roots = self.setup().roots;
-                let places = [roots.games, roots.video, roots.music, roots.comics].concat();
-                self.session.open_files(places);
+                self.session.open_files(roots.content().cloned().collect());
                 String::new()
             }
             SettingsRequest::Codec(on) => {
@@ -888,13 +887,12 @@ impl Frontend {
             return;
         }
         let roots = self.setup().roots;
-        let mut roots = [roots.games, roots.video, roots.music, roots.comics].into_iter();
         let is_on = |root: &PathBuf| {
             before
                 .symmetric_difference(&now)
                 .any(|at| root.starts_with(at))
         };
-        if roots.any(|roots| roots.iter().any(is_on)) {
+        if roots.content().any(is_on) {
             self.rescan();
         }
     }

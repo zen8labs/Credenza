@@ -162,13 +162,13 @@ Mỗi giai đoạn một nhánh, nối tiếp nhau: `photo-0-try`, `photo-1-view
 
 **Mục tiêu:** từ Home đến một ảnh bất kỳ chỉ bằng tay cầm, và quay về đúng chỗ. Đây là bản đầu tiên dùng được.
 
-- [ ] **2.1 Loại nội dung thứ năm trong lõi.** `ContentKind::Photo`, nhóm album, thứ tự, nhảy tháng, tìm theo album và ngày. Bộ lọc và menu bỏ những gì ảnh không có: thể loại, đánh giá, đã xem.
+- [x] **2.1 Loại nội dung thứ năm trong lõi.** `ContentKind::Photo`, nhóm album, thứ tự, nhảy tháng, tìm theo album và ngày. Bộ lọc và menu bỏ những gì ảnh không có: thể loại, đánh giá, đã xem.
   *Đạt khi* `ItemId` của bốn loại cũ không đổi, có test.
 - [ ] **2.2 Quét và nhớ.** `photos.rs`, EXIF nền (`kamadak-exif`), bảng mới trong `hub-store`, `FileSystem` cho biết ngày sửa và kích thước.
   *Đạt khi* với 20.000 ảnh, Home hiện chậm thêm không quá 0,3 s, và lần mở thứ hai không đọc EXIF nào.
 - [ ] **2.3 Ảnh thu nhỏ khi cần**, theo 4.3.
   *Đạt khi* màn hình đầu tiên đủ ảnh dưới 2 giây ở lần đầu, và cuộn vẫn đạt mức của 0.3.
-- [ ] **2.4 Theme `gallery`.** Ảnh lấp đầy ô vuông, không có chữ dưới từng ảnh, album có tên. Các theme cũ của người dùng vẫn chạy.
+- [x] **2.4 Theme `gallery`.** Ảnh lấp đầy ô vuông, không có chữ dưới từng ảnh, album có tên. Các theme cũ của người dùng vẫn chạy.
   *Đạt khi* theme hỏng thì về theme mặc định, và `credenza theme new --content photos` chạy được.
 - [ ] **2.5 Mở và quay về**, theo 4.4. Nhạc nền không ngắt.
   *Đạt khi* mở từ album, bộ sưu tập, tìm kiếm và yêu thích đều đi đúng thứ tự, và về đúng ảnh vừa xem.

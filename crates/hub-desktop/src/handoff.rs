@@ -225,8 +225,8 @@ impl Handoff {
                 self.store_music(item);
             }
             PlayerRequest::Start { item, plan, frame } => {
-                // Reading goes well with music.
-                if item.kind != ContentKind::Comic {
+                // Reading and looking at photos go well with music.
+                if !matches!(item.kind, ContentKind::Comic | ContentKind::Photo) {
                     music.interrupt();
                 }
                 self.start(item.title.clone(), Some(item), plan, frame);
@@ -291,7 +291,7 @@ impl Handoff {
         let id = item.as_ref().map(|item| item.id);
         let own_pace = item.as_ref().is_some_and(|item| match item.kind {
             ContentKind::Game | ContentKind::Video => true,
-            ContentKind::Comic | ContentKind::Music => false,
+            ContentKind::Comic | ContentKind::Music | ContentKind::Photo => false,
         });
         // The overlay is for what is played.
         self.release(&title, id, (item.is_some(), own_pace));

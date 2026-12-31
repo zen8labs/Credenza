@@ -87,6 +87,10 @@ pub struct ViewEntry {
     pub progress: u8,
     /// Whether they are through with it.
     pub finished: bool,
+    /// Whether it is a collection, and not a single item.
+    pub is_collection: bool,
+    /// Whether it is a favorite.
+    pub favorite: bool,
 }
 
 /// The focused card's detail, for the pane beside the grid.

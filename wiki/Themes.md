@@ -1,10 +1,10 @@
-Each tab has a theme of its own: one for games, one for video, one for music and one for comics.
+Each tab has a theme of its own: one for games, one for video, one for music, one for comics and one for photos.
 
-![Four of the twelve themes](images/themes.webp)
+![Four of the thirteen themes](images/themes.webp)
 
 ## Changing the theme
 
-Open **Settings › Games**, **Video**, **Music** or **Comics**, and choose **Theme**. It applies at once.
+Open **Settings › Games**, **Video**, **Music**, **Comics** or **Photos**, and choose **Theme**. It applies at once.
 
 | Tab | Default | Also included |
 |---|---|---|
@@ -12,6 +12,7 @@ Open **Settings › Games**, **Video**, **Music** or **Comics**, and choose **Th
 | Video | Netflix style | Plex style, Cinema |
 | Music | Spotify style | Cover Flow style, Vinyl |
 | Comics | Bookshelf | Manga, Pop Art |
+| Photos | Gallery | |
 
 ## Customizing it
 

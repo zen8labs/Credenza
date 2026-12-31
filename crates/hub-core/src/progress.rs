@@ -204,6 +204,7 @@ impl Progress {
                     }
                     None => (status == Status::Begun).then_some(Found::Item(*id)),
                 },
+                ContentKind::Photo => None,
             }
         });
         found.take(MOST).collect()

@@ -52,7 +52,7 @@ impl Stage {
     fn progress(self) -> f64 {
         match self {
             Stage::Themes => 0.1,
-            Stage::Scan(kind) => 0.4 + 0.1 * kind.map_or(0.0, |kind| f64::from(kind as u8)),
+            Stage::Scan(kind) => 0.4 + 0.08 * kind.map_or(0.0, |kind| f64::from(kind as u8)),
             Stage::Details => 0.8,
             Stage::Artwork => 0.9,
         }

@@ -444,7 +444,8 @@ impl AppState {
 
     /// Supplies what the settings tab shows.
     pub fn set_preferences(&mut self, preferences: Preferences) {
-        let translate = preferences.language != self.settings.language();
+        let is_reworded = preferences.language != self.settings.language()
+            || preferences.time.date != self.preferences().time.date;
         let had_to_sign_in = self.has_to_sign_in();
         let tried_display = self.tries_display();
         let had_drivers = self.has_new_drivers();
@@ -452,7 +453,7 @@ impl AppState {
         self.follow_sign_in(had_to_sign_in);
         self.follow_display(tried_display);
         self.follow_drivers(had_drivers);
-        if translate {
+        if is_reworded {
             self.update();
         }
     }

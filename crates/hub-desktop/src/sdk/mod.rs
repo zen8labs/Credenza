@@ -29,7 +29,7 @@ use crate::storage::Storage;
 /// How to use the commands.
 pub const USAGE: &str = "\
 Usage:
-  credenza theme new <name> [--content games,video,music,comics] [--from <theme>] [--in <dir>]
+  credenza theme new <name> [--content games,video,music,comics,photos] [--from <theme>] [--in <dir>]
                                    create a theme, with a guide for AI agents; in Credenza's own
                                    themes directory unless --in says where
   credenza theme check <dir or .zip>
@@ -143,7 +143,7 @@ fn contents(text: &str) -> Result<Vec<ContentKind>> {
         let mut kinds = ContentKind::ALL.into_iter();
         let kind = kinds.find(|&kind| ui::slot(kind) == name.trim());
         kind.with_context(|| {
-            format!("no content type {name:?}; there are: games, video, music, comics")
+            format!("no content type {name:?}; there are: games, video, music, comics, photos")
         })
     };
     text.split(',').map(kind).collect()

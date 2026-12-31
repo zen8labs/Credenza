@@ -10,7 +10,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 here=$root/target/console
-programs=(hub-desktop hub-compositor music-player comic-reader file-explorer)
+programs=(hub-desktop hub-compositor music-player comic-reader photo-viewer file-explorer)
 
 prepare() {
     "$root/scripts/vm/build.sh" build --release --locked "${programs[@]/#/-p}"

@@ -292,12 +292,12 @@ fn rearranging_leaves_the_user_in_place() {
     layout.home.iter_mut().for_each(|shelf| shelf.hidden = true);
     app.rearrange(layout.clone());
     let view = app.view();
-    assert_eq!((view.tabs[0].title, view.active_tab), ("Games", 4));
+    assert_eq!((view.tabs[0].title, view.active_tab), ("Games", 5));
     assert!(!view.settings.unwrap().in_sections);
 
     layout.home[3].hidden = false;
     app.rearrange(layout);
-    assert_eq!(app.view().active_tab, 5);
+    assert_eq!(app.view().active_tab, 6);
     press(&mut app, &[NextTab]);
     let view = app.view();
     assert_eq!(view.shelves.len(), 1);

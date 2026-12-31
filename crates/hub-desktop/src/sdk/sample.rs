@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use hub_core::{ItemDetails, Library, LibraryItem, Metadata, Rating};
+use hub_core::{ItemDetails, Library, LibraryItem, Metadata, Rating, Taken};
 use image::{Rgb, RgbImage};
 
 /// How many different covers of each shape, and backgrounds, there are.
@@ -15,6 +15,9 @@ const COVERS: usize = 16;
 const BACKGROUNDS: usize = 6;
 /// How many items the long list has.
 const MANY: usize = 2_000;
+/// How many photos there are, and what they are in.
+const PHOTOS: usize = 60;
+const PHOTO_ALBUMS: [&str; 3] = ["2024/Harbour Weekend", "2024/Garden", "2023/Mountains"];
 
 const LONG_TITLE: &str = "Adventures at the Very End of an Extraordinarily Long and Winding \
                           Title: The Complete Anniversary Edition";
@@ -166,6 +169,26 @@ pub fn library(artwork: &Path) -> Result<Library> {
             _ => format!("{series} #{number}"),
         };
         items.push(art.dress(&title, details, items.len(), false));
+    }
+    // The latest first, some days apart.
+    for at in 0..PHOTOS {
+        let album = PHOTO_ALBUMS[at * PHOTO_ALBUMS.len() / PHOTOS];
+        let details = ItemDetails::Photo {
+            album: Some(album.into()),
+            taken: Taken::from_unix(1_735_000_000 - at as i64 * 777_777),
+        };
+        let path = format!("/sample/{album}/IMG_{at:04}.jpg");
+        let title = match at {
+            1 => LONG_TITLE.into(),
+            _ => format!("IMG_{at:04}"),
+        };
+        let shapes = if at % 3 == 2 { &art.tall } else { &art.wide };
+        items.push(
+            LibraryItem::new(title, path, None, details).with(&Metadata {
+                cover: (at != 1).then(|| shapes[at % shapes.len()].clone()),
+                ..Metadata::default()
+            }),
+        );
     }
     Ok(Library::from_items(items))
 }

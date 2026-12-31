@@ -9,6 +9,7 @@ mod input;
 mod menu;
 mod network;
 mod panel;
+mod photos;
 mod search;
 mod shown;
 

@@ -87,8 +87,8 @@ pub fn check(path: &Path, ui: &Path) -> Result<Manifest> {
             look::read_default(ui, kind)
         }
     });
-    let [games, video, music, comics] = themes;
-    ui::check(ui, &[games?, video?, music?, comics?])?;
+    let [games, video, music, comics, photos] = themes;
+    ui::check(ui, &[games?, video?, music?, comics?, photos?])?;
     Ok(manifest)
 }
 

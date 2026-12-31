@@ -1,0 +1,56 @@
+// One line about the focused photo below the others, or beside a list the photo itself, large.
+
+import { DetailData, Theme } from "@credenza/contract.slint";
+
+component Line inherits HorizontalLayout {
+    in property <DetailData> detail;
+
+    spacing: 16px;
+    alignment: start;
+
+    Text {
+        text: root.detail.title;
+        color: Theme.text;
+        font-size: Theme.font-title;
+        font-weight: 700;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        text: root.detail.subtitle;
+        color: Theme.text-dim;
+        font-size: Theme.font-title;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component DetailPane inherits Rectangle {
+    in property <DetailData> detail;
+    in property <bool> has-detail;
+    in property <bool> has-cover;
+    in property <image> cover;
+
+    property <bool> flat: self.height < 160px;
+
+    if root.has-detail && root.flat: Line {
+        width: 100%;
+        height: 100%;
+        detail: root.detail;
+    }
+    if root.has-detail && !root.flat: Rectangle {
+        if root.has-cover: Image {
+            y: 0px;
+            width: 100%;
+            height: parent.height - 64px;
+            source: root.cover;
+            image-fit: contain;
+        }
+        Line {
+            y: parent.height - self.height;
+            width: 100%;
+            height: 52px;
+            detail: root.detail;
+        }
+    }
+}

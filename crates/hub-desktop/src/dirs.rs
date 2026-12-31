@@ -118,6 +118,7 @@ impl Dirs {
                 video: media(user.as_ref().and_then(UserDirs::video_dir), "Videos"),
                 music: media(user.as_ref().and_then(UserDirs::audio_dir), "Music"),
                 comics: existing(["Comics", "Documents/Comics"].map(|dir| home.join(dir))),
+                photos: Vec::new(),
                 playlists: existing([retroarch.join("playlists"), flatpak.join("playlists")]),
                 thumbnails: existing([retroarch.join("thumbnails"), flatpak.join("thumbnails")]),
                 consoles: consoles_folder(),

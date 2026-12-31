@@ -1,0 +1,23 @@
+// Small photos with their names and days, one below the other.
+
+import { CardData, Theme } from "@credenza/contract.slint";
+import { Rows } from "@credenza/surfaces/rows.slint";
+
+export component CardList inherits Rectangle {
+    in property <[CardData]> cards;
+    in property <int> count;
+    in property <int> focused-index;
+    in property <bool> active;
+
+    Rows {
+        width: 100%;
+        height: 100%;
+        cards: root.cards;
+        count: root.count;
+        focused-index: root.focused-index;
+        active: root.active;
+        row-height: 84px;
+        square-covers: true;
+        rule: #ffffff14;
+    }
+}

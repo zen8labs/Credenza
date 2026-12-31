@@ -66,7 +66,7 @@ impl Players {
                 self.input.mappings_for_player(kind, assigned)
             }
             // The players of Hub's own know as much about gamepads as Hub.
-            ContentKind::Music | ContentKind::Comic => {
+            ContentKind::Music | ContentKind::Comic | ContentKind::Photo => {
                 assigned.into_iter().map(|(_, mapping)| mapping).collect()
             }
         }

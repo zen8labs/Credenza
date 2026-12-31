@@ -30,7 +30,7 @@ sleep 3
 hub play "$file" || echo "not played"
 sleep "$seconds"
 "$vm" shot "$out/$name.png"
-"$vm" run 'uptime | sed "s/.*load/load/"; pkill -x "retroarch|mpv|music-player|comic-reader" || echo "no player ran"'
+"$vm" run 'uptime | sed "s/.*load/load/"; pkill -x "retroarch|mpv|music-player|comic-reader|photo-viewer" || echo "no player ran"'
 sleep 2
 "$vm" shot "$out/$name-after.png"
 if [ -n "$records" ]; then

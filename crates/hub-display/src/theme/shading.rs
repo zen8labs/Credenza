@@ -27,7 +27,7 @@ const LAYERS: [(&str, Layer); 4] = [
 ];
 
 /// The shaders for a window, in the order of the [`LOOKS`].
-pub struct Shading([Option<Shader>; 5]);
+pub struct Shading([Option<Shader>; 6]);
 
 /// The shader for one theme.
 struct Shader {
@@ -39,12 +39,14 @@ struct Shader {
 impl Shading {
     /// Finds the shaders for `themes`. Those that come with Hub have one, unless their
     /// Backdrop is replaced; a theme without a Backdrop has that of the built-in theme.
-    pub fn new(ui: &Path, themes: &[Theme; 4]) -> Self {
+    pub fn new(ui: &Path, themes: &[Theme; 5]) -> Self {
         if std::env::var_os(VARIABLE).is_some_and(|value| value == "0") {
             return Self(Default::default());
         }
-        let [games, video, music, comics] = themes.each_ref().map(|theme| shader(ui, &theme.dir));
-        Self([shader(ui, &ui::built_in(ui)), games, video, music, comics])
+        let [games, video, music, comics, photos] =
+            themes.each_ref().map(|theme| shader(ui, &theme.dir));
+        let own = shader(ui, &ui::built_in(ui));
+        Self([own, games, video, music, comics, photos])
     }
 
     /// Draws the backdrops of `window` with the shaders from its first frame on.
@@ -114,7 +116,7 @@ fn shader(ui: &Path, dir: &Path) -> Option<Shader> {
 /// What draws the backdrops of an open window.
 struct Stage {
     painter: Painter,
-    ready: [Option<&'static Backdrop>; 5],
+    ready: [Option<&'static Backdrop>; 6],
     /// The pictures the painter has.
     shown: [Image; 4],
 }

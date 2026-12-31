@@ -32,7 +32,7 @@ mod tests {
     #[test]
     fn the_window_has_every_text_and_no_other() {
         let ui = ui::source();
-        let window = ui::compile_plain(&ui, [&ui::built_in(&ui); 4]).unwrap();
+        let window = ui::compile_plain(&ui, [&ui::built_in(&ui); 5]).unwrap();
         let texts = window.global_properties("Texts").unwrap();
         let mut declared: Vec<_> = texts.map(|(name, _)| name).collect();
         let mut set = all(Language::English).map(|(name, _)| name);

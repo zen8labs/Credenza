@@ -251,13 +251,14 @@ impl SettingsPages {
         let plays_itself = self.is_for_pc() && self.preferences.emulators.is_empty();
         let is_empty = plays_itself && !self.preferences.decorates;
         let has_player = !subject.scopes.is_empty() && !is_empty;
-        if let Some(kind) = subject.kind.filter(|_| has_player) {
-            let player = match kind {
-                ContentKind::Game => texts.player.player,
-                ContentKind::Comic => texts.reader.reader,
-                ContentKind::Music => texts.listening.player,
-                ContentKind::Video => texts.watching.player,
-            };
+        let player = match subject.kind.filter(|_| has_player) {
+            Some(ContentKind::Game) => Some(texts.player.player),
+            Some(ContentKind::Comic) => Some(texts.reader.reader),
+            Some(ContentKind::Music) => Some(texts.listening.player),
+            Some(ContentKind::Video) => Some(texts.watching.player),
+            Some(ContentKind::Photo) | None => None,
+        };
+        if let Some(player) = player {
             rows.push(Row::new(player, Action::Open(Page::Player)).icon(ViewIcon::Player));
         }
         if !subject.details.is_empty() {

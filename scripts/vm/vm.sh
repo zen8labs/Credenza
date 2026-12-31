@@ -137,7 +137,7 @@ keep() {
 copy() { rsync -a -e "ssh -q -i $here/key -p $port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" "$@"; }
 install() {
     remote tester mkdir -p credenza
-    (cd "${1:-$here/build}/release" && copy hub-desktop hub-compositor music-player comic-reader file-explorer tester@127.0.0.1:credenza/)
+    (cd "${1:-$here/build}/release" && copy hub-desktop hub-compositor music-player comic-reader photo-viewer file-explorer tester@127.0.0.1:credenza/)
     copy "$root/crates/hub-display/ui" "$root/crates/hub-library/consoles" tester@127.0.0.1:credenza/
     if [ -d "$main/target/retroarch" ]; then copy "$main/target/retroarch" tester@127.0.0.1:credenza/; fi
 }

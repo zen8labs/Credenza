@@ -64,6 +64,7 @@ fn tabs_and_shelves_are_arranged() {
             "Collections Shown",
             "Movies Hidden",
             "Artists Hidden",
+            "Photo albums Hidden",
         ]
     );
 }

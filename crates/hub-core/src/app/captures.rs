@@ -29,6 +29,8 @@ pub(super) fn capture_entry(capture: &Capture, texts: &Texts) -> ViewEntry {
         cover: capture.cover.clone(),
         progress: 0,
         finished: false,
+        is_collection: false,
+        favorite: false,
     }
 }
 
