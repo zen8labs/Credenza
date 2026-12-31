@@ -64,7 +64,7 @@ No, only CBZ, which is a ZIP archive of images. To convert a CBR file, unpack it
 
 ### Does it support HDR?
 
-No.
+Only for videos, and only [without a desktop](Running-Without-a-Desktop#displays). On a desktop, videos are shown in SDR.
 
 ### Is it available in other languages?
 

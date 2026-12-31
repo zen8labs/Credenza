@@ -1,4 +1,7 @@
-//! What a display says of itself: the first block of its EDID, by the standard E-EDID A.2 of VESA.
+//! What a display says of itself: the first block of its EDID, by the standard E-EDID A.2 of VESA, and what
+//! the blocks by CTA-861 after it say about HDR.
+
+use crate::hdr::Brightness;
 
 /// How every one begins.
 const BEGIN: [u8; 8] = [0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0];
@@ -61,6 +64,59 @@ pub fn read(edid: &[u8]) -> Option<Identity> {
     })
 }
 
+/// How a block by CTA-861 begins.
+const CTA: u8 = 2;
+/// The kind of a data block that says which one it is in its next byte, and those of them that are about HDR.
+const EXTENDED: u8 = 7;
+const COLORIMETRY: u8 = 5;
+const HDR: u8 = 6;
+/// What is in these: RGB with BT.2020, and the curve PQ.
+const HAS_BT2020: u8 = 1 << 7;
+const HAS_PQ: u8 = 1 << 2;
+
+/// How bright the display gets with HDR10, if its `edid` says that it can show that.
+pub fn brightness(edid: &[u8]) -> Option<Brightness> {
+    read(edid)?;
+    let (blocks, _) = edid.as_chunks::<LENGTH>();
+    let more = blocks.iter().skip(1).filter(|block| {
+        let sum = block.iter().fold(0_u8, |sum, byte| sum.wrapping_add(*byte));
+        block[0] == CTA && sum == 0
+    });
+    let (mut has_bt2020, mut found) = (false, None);
+    for block in more {
+        // Data blocks are from the fifth byte on, up to where modes are.
+        let end = usize::from(block[2]).min(LENGTH - 1);
+        let mut rest = block.get(4..end).unwrap_or_default();
+        while let [head, after @ ..] = rest {
+            let (kind, length) = (head >> 5, usize::from(head & 0b1_1111));
+            let Some((data, others)) = after.split_at_checked(length) else {
+                break;
+            };
+            match (kind, data) {
+                (EXTENDED, [COLORIMETRY, colors, ..]) => has_bt2020 |= colors & HAS_BT2020 != 0,
+                (EXTENDED, [HDR, curves, _, levels @ ..]) if curves & HAS_PQ != 0 => {
+                    found = Some(levels_of(levels));
+                }
+                _ => {}
+            }
+            rest = others;
+        }
+    }
+    found.filter(|_| has_bt2020)
+}
+
+/// Reads how bright it is: the most, the most for all of a picture, and the least. Any can be left out.
+fn levels_of(levels: &[u8]) -> Brightness {
+    let level = |at: usize| levels.get(at).copied().filter(|level| *level != 0);
+    let most = level(0).map(|level| 50.0 * (f64::from(level) / 32.0).exp2());
+    let least = most.zip(level(2));
+    let least = least.map(|(most, level)| most * (f64::from(level) / 255.0).powi(2) / 100.0);
+    Brightness {
+        most: most.map(|most| most.round() as u32),
+        least: least.map_or(0, |least| (least * 10_000.0).round() as u32),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,5 +172,39 @@ mod tests {
         broken[12] = 8;
         assert_eq!(read(&broken), None);
         assert_eq!(read(&broken[..100]), None);
+    }
+
+    /// A block by CTA-861 with this in it.
+    fn more(data: &[&[u8]]) -> Vec<u8> {
+        let data = data.concat();
+        let mut block = vec![0; LENGTH];
+        block[..4].copy_from_slice(&[CTA, 3, 4 + data.len() as u8, 0]);
+        block[4..4 + data.len()].copy_from_slice(&data);
+        let sum = block.iter().fold(0_u8, |sum, byte| sum.wrapping_add(*byte));
+        block[LENGTH - 1] = sum.wrapping_neg();
+        block
+    }
+
+    #[test]
+    fn a_display_with_hdr_says_how_bright_it_gets() {
+        let sound: &[u8] = &[0b001_00011, 9, 7, 7];
+        let colors: &[u8] = &[0b111_00011, COLORIMETRY, 0b1100_0000, 0];
+        let hdr: &[u8] = &[0b111_00110, HDR, 0b0000_1101, 1, 128, 96, 128];
+        let with = |data: &[&[u8]]| brightness(&[edid(7, &[]), more(data)].concat());
+        let bright = Brightness {
+            most: Some(800),
+            least: 20_157,
+        };
+        assert_eq!(with(&[sound, colors, hdr]), Some(bright));
+        // It need not say how bright.
+        let short: &[u8] = &[0b111_00011, HDR, 0b0000_0100, 1];
+        assert_eq!(with(&[short, colors]), Some(Brightness::default()));
+        assert_eq!(with(&[hdr]), None, "without the colors");
+        assert_eq!(with(&[colors]), None);
+        let hlg: &[u8] = &[0b111_00011, HDR, 0b0000_1001, 1];
+        assert_eq!(with(&[colors, hlg]), None);
+        // It ends before it says so.
+        assert_eq!(with(&[colors, &[0b111_11111, HDR, 4, 1]]), None);
+        assert_eq!(brightness(&edid(7, &[])), None);
     }
 }

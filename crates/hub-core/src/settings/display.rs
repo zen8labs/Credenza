@@ -37,7 +37,13 @@ impl SettingsPages {
                 let row = Row::new(texts.variable_refresh_rate, Action::Request(request));
                 row.control(ViewControl::Switch(is_on))
             });
-            [size, refresh].into_iter().chain(variable)
+            let hdr = display.has_hdr.then(|| {
+                let is_on = displays.has_hdr();
+                let request = SettingsRequest::Display(displays.as_hdr(display, !is_on));
+                let row = Row::new(texts.hdr, Action::Request(request));
+                row.control(ViewControl::Switch(is_on))
+            });
+            [size, refresh].into_iter().chain(variable).chain(hdr)
         });
         display.into_iter().chain(modes).collect()
     }

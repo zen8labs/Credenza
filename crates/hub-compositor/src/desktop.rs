@@ -96,6 +96,7 @@ impl Heard {
                 modes: Vec::new(),
                 other_card: false,
                 variable: false,
+                hdr: false,
             })
         });
         let mut displays: Vec<_> = displays.collect();

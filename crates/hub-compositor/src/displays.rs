@@ -9,6 +9,7 @@ use calloop::RegistrationToken;
 use calloop::timer::{TimeoutAction, Timer};
 use hub_pipe::compositor::{Display, DisplayMode, Said, TRIAL};
 
+use crate::color::Best;
 use crate::screen::Screen;
 
 /// How the names begin of where displays are connected that are part of the machine.
@@ -31,6 +32,8 @@ pub struct Wanted {
     pub modes: BTreeMap<String, DisplayMode>,
     /// The ids of those that are to wait for the frames of what is played.
     pub variable: BTreeSet<String>,
+    /// The ids of those that are to have HDR while something with that is played.
+    pub hdr: BTreeSet<String>,
 }
 
 /// One way to show something: on which of the displays, and how.
@@ -109,29 +112,76 @@ impl Wishes {
     /// something moves, and some displays flicker with that, so it is only for a player that `has_pace`.
     /// While just this is tried out, it is seen at once whether the display bears it.
     fn varies(&self, id: &str, has_pace: bool) -> bool {
-        let is_kept = self.kept.variable.contains(id);
+        self.counts(|wanted| wanted.variable.contains(id), has_pace)
+    }
+
+    /// Whether the display with this `id` is to have HDR now. That is for what is played with it, `has_hdr`: what
+    /// is usual looks best on a display that is as usual.
+    fn has_hdr(&self, id: &str, has_hdr: bool) -> bool {
+        self.counts(|wanted| wanted.hdr.contains(id), has_hdr)
+    }
+
+    /// Whether what is wanted by `is_on` counts now, if it is `needed`. It always does while just that is tried.
+    fn counts(&self, is_on: impl Fn(&Wanted) -> bool, needed: bool) -> bool {
+        let is_kept = is_on(&self.kept);
         match &self.trial {
-            Some((tried, _)) => tried.variable.contains(id) && (has_pace || !is_kept),
-            None => is_kept && has_pace,
+            Some((tried, _)) => is_on(tried) && (needed || !is_kept),
+            None => is_kept && needed,
         }
     }
 }
 
 impl Screen {
-    /// Has the display wait for the frames of what is played, if it is to do that now, or not any more.
-    pub(crate) fn settle_pace(&mut self) {
+    /// The display that shows, if that is known.
+    fn shown_display(&self) -> Option<Display> {
         let There { all, shown, .. } = self.backend.displays();
-        let id = shown.map(|(id, _)| id);
-        let shown = all.iter().find(|display| Some(&display.id) == id.as_ref());
-        let varies = shown.is_some_and(|display| {
+        let (id, _) = shown?;
+        all.into_iter().find(|display| display.id == id)
+    }
+
+    /// Has the display wait for the frames of what is played, and have HDR, if it is to do that now, or not any
+    /// more.
+    pub(crate) fn settle(&mut self) {
+        self.settle_hdr();
+        // After that, which may have the display begin anew.
+        let varies = self.shown_display().is_some_and(|display| {
             display.variable && self.wishes.varies(&display.id, self.has_own_pace())
         });
         self.backend.vary(varies);
     }
 
+    fn settle_hdr(&mut self) {
+        let display = self.shown_display().filter(|display| display.hdr);
+        let wants = |has_hdr| {
+            let display = display.as_ref();
+            display.is_some_and(|display| self.wishes.has_hdr(&display.id, has_hdr))
+        };
+        // A filter is for usual colors. A player that is told so has them.
+        let may = self.look.is_none() && !self.is_refused && wants(true);
+        let brightness = self.backend.brightness().filter(|_| may);
+        let has_hdr = self.plays_hdr();
+        let is_on = brightness.is_some() && wants(has_hdr);
+        self.had_hdr = has_hdr;
+        self.colors
+            .prefer(brightness.map_or(Best::Usual, Best::Hdr));
+        if is_on == self.backend.has_hdr() {
+            return;
+        }
+        tracing::info!(is_on, "HDR");
+        if !self.backend.set_hdr(is_on) {
+            // It is not tried again for each frame, and the player is told.
+            self.is_refused = true;
+            self.colors.prefer(Best::Usual);
+        }
+        // What was on its way is gone.
+        self.is_due = true;
+        self.wanted();
+    }
+
     /// Shows on what is `wanted`, from now on or on `trial`.
     pub fn want(&mut self, wanted: Wanted, trial: bool) {
         self.end_trial();
+        self.is_refused = false;
         if trial {
             let timer = Timer::from_duration(TRIAL);
             let ended = self.events.insert_source(timer, |_, (), screen| {
@@ -184,7 +234,7 @@ impl Screen {
             self.resize();
             self.wanted();
         }
-        self.settle_pace();
+        self.settle();
         self.tell_displays();
     }
 
@@ -248,6 +298,7 @@ mod tests {
             modes: modes.into(),
             other_card: false,
             variable: false,
+            hdr: false,
         }
     }
 
@@ -268,7 +319,7 @@ mod tests {
         Wanted {
             display: display.map(Into::into),
             modes: modes.collect(),
-            variable: BTreeSet::new(),
+            ..Wanted::default()
         }
     }
 
@@ -362,6 +413,8 @@ mod tests {
         // What is new in it shows at once, and the rest is as before.
         assert!(wishes.varies("panel", false) && !wishes.varies("tv", false));
         assert!(wishes.varies("tv", true));
+        // Nothing of that is about HDR.
+        assert!(!wishes.has_hdr("tv", true) && !wishes.has_hdr("panel", false));
         drop(events.dispatch(Duration::ZERO, &mut ()));
     }
 }

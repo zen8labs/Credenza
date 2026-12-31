@@ -442,7 +442,7 @@ changed it, and add a new number for a new decision. Numbers are never used agai
     Bars that an emulator draws beside a picture in 4:3 are in its frame, and stay.
   - *The mouse is held* for a program that asks for it, as shooters do, until something of Hub or of the desktop is in front (`lock.rs`). Smithay's window only says
     where the pointer is, so how far the mouse moved is heard from the desktop by the same connection (`mouse.rs`).
-  - *Not there:* X11 and HDR. Filters came with ADR-0109, and variable refresh rates with ADR-0111.
+  - *Not there:* X11. Filters came with ADR-0109, variable refresh rates with ADR-0111, and HDR, only without a desktop, with ADR-0112.
 - **0089 — The `hub-compositor` shows programs of the system too**: games for the PC, emulators that the user added, and any emulator that is opened by itself.
   None of them has a title bar any more, as the compositor draws none and asks programs to draw none. It replaces gamescope, an unofficial build of 43 MB
   that knew nothing of places on the screen and pictures. *How:* they run outside of the sandbox of a Flatpak, where the compositor cannot, as it needs the libraries in there.
@@ -483,7 +483,7 @@ changed it, and add a new number for a new decision. Numbers are never used agai
     video, and a game loses none, recorded or not.
   - *No permission is asked*, neither for that nor for Shift+Tab.
   - *If the compositor cannot start*, neither does Hub (ADR-0104). If a player ends within five seconds and was never seen, the desktop gets to show it, once.
-  - *Cost:* videos have no HDR any more, on the full screen either. Programs that only know X11 are still shown by the desktop: without
+  - *Cost:* videos have no HDR any more, on the full screen either (without a desktop they have it again since ADR-0112). Programs that only know X11 are still shown by the desktop: without
     the overlay, and not in a recording. `credenza` cannot bring a Hub that runs to the front. Input methods of the desktop, and its clipboard, do not reach what is
     inside, which counts for searching and the browser. The layout of the keyboard is set in Hub (ADR-0093).
 - **0109 — The `hub-compositor` has filters for games and videos**: `crt`, `curved-crt`, `lcd` and `sharp` (`filter.rs`), one setting for whatever plays. *Why there:* only RetroArch had any, and the
@@ -576,7 +576,7 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   - *What the desktop has is asked over a connection of its own* (`desktop.rs`). Over that of the window, winit took our displays for its own when that moved to another one, and the compositor broke.
   - *The overlay takes its size from the screen that there is*, not from the one at the start. What is around a player is drawn once more after a change: where the processor draws, Mesa has the old size for one frame.
   - *mpv clears its borders* with a color that is see-through (`background-color`). With `border-background=none` it left there what was in the memory, once its window had another size.
-  - *Left out:* something else on a second display, the same on two, turning the picture, scaling (the size of the interface does that), and HDR, which gets a plan of its own. A variable refresh rate came with ADR-0111.
+  - *Left out:* something else on a second display, the same on two, turning the picture, scaling (the size of the interface does that), and HDR, which came with ADR-0112. A variable refresh rate came with ADR-0111.
     Only the displays of the first graphics card are used, so not those that a notebook has on its second one.
   - *Tried* in a virtual machine with two displays, plugged in and out by QEMU as a cable would be: going from one to the other, to none and back with a game and a film, in full screen and decorated; a start without any; twenty times in a row during a game; a decorated game that was recorded while the resolution changed; from 720 to 2160
     lines and back under an open overlay, a comic and the `music-player`; choosing while Hub was stopped, and while another console showed; on a desktop with `mutter`, which is that of GNOME. *Measured* before and after: half of the frames wait as long, to within a millisecond, and none was lost.
@@ -595,6 +595,27 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   - *Tried* in a virtual machine, whose display cannot do it: a game and a film wait as long as before this change, in full screen and decorated, the row is not there, and a game goes on after displays were plugged in and
     out and another console showed. RetroArch keeping the pace itself had 59 frames a second on a display with 75 Hz, and none was lost.
   - *Not tried:* any display that can do it. None was at hand, and the cards of virtual machines cannot. So it is not known whether it works with a real card, nor what a film with 24 frames a second does.
+- **0112 — Without a desktop, films with HDR are shown so, if the user wants that** (`color.rs`, `hdr.rs`, `Direct::set_hdr`): HDR10, which is PQ with BT.2020. It is off at first and chosen for each display, with *HDR* or `display.hdr`,
+  and on trial for 15 seconds as in ADR-0111. The row is only there if the display says that it can (EDID, CTA-861) and the card has `HDR_OUTPUT_METADATA` and `Colorspace`. It takes back a part of what ADR-0091 cost.
+  - *Only while a player shows a picture with HDR.* All else has usual colors, which look best on a display that is as usual, and Hub was not made for anything else. *Cost:* the display goes dark for a moment
+    at the start and the end of a film, and what it plays meanwhile is not seen. An open overlay changes nothing.
+  - *A player says what its colors mean* with the protocol `color-management`, version 1, which smithay does not have. Only players find it. Two ways to write colors are taken: the usual one, and PQ with BT.2020. A player is told
+    which is best now, and how bright the display gets, so that it adapts a film to that itself.
+  - *The frames of a film go to the display as they are*, with 10 bits. What is behind and over them is drawn as always, into one texture for each of the two, and written as HDR once (`to_hdr.frag`). White is at 203 nits
+    then, by ITU-R BT.2408, and there is no setting for it. What is see-through is mixed as PQ, which is a little different from what it is without HDR.
+  - *Recordings, pictures of the screen and the colors around a film are never HDR*: they have it made usual (`to_usual.frag`), as has the screen itself for the moments in which a player and the display do not agree.
+  - *With a filter there is no HDR*, as filters are for usual colors. The player is told so, and adapts the film.
+  - *mpv would write usual films as HDR too*, and the display would change for nothing. `colors.lua` has it do that only for films with PQ or HLG.
+  - *The display is put back* to usual colors at the end, before another console, and at each start, should a program have left it otherwise. smithay leaves these properties of the kernel as they are, so they are set
+    apart from its frames, while the display is dark anyway. If the card refuses, the film goes on with usual colors, and the log says so.
+  - *Values that make no sense* in what a player says of a film are not looked at, though the protocol has it be ended for them, as the driver of NVIDIA is said to pass on such ones.
+  - *On a desktop* there is none: the window of the compositor has the usual colors, and mpv is told so. *Emulated games* have none either. A program of the system that writes HDR to Wayland by itself has it.
+  - *`HUB_COMPOSITOR_PRETEND_HDR`* has any display be taken for one with HDR, for trials where none is. It looks too pale then.
+  - *Vulkan is needed:* with OpenGL, mpv writes no HDR, and adapts the film as before.
+  - *Tried* with a clip of known brightness, from 0 to 1000 nits, and a display that is only pretended to have HDR. mpv 0.41 through the drivers of Intel and NVIDIA (595): each step came out as the standard has it. In a virtual machine without a
+    desktop: the setting, its trial running out and being kept; a film with HDR in full screen and decorated, with the overlay, with a recording, and with another console in between; usual films and those mixed with others in a playlist;
+    a filter. What is behind a film is written as HDR only when it changes: done for each frame, it had half of the frames wait 25 ms instead of 13 where the processor draws. Now that is as long as without HDR. Games and films without HDR wait as long as before.
+  - *Not tried:* any display with HDR. None was at hand, and the cards of virtual machines cannot. So neither what the kernel is told, nor 10 bits, nor how a television takes the change was ever seen, and nor was a real film.
 - **0097 — Without a desktop, Hub restarts the computer and turns it off**, and leaves the console as it was. The question whether to leave Credenza has two more answers there, *Restart computer* and *Turn off computer*.
   *Why:* somebody with a gamepad has no other way, and a desktop has buttons of its own for it. No page and no key of their own, and no suspending.
   - *logind does it* (`power.rs`). The answers are only there if it says at the start that this user may do both without a password (`CanPowerOff`, `CanReboot`), as nobody would ask for one.

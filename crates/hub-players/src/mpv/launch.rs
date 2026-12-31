@@ -18,6 +18,8 @@ pub const PROGRAM: &str = "mpv";
 pub const SCRIPT: &str = concat!(
     include_str!("script/borders.lua"),
     "\n",
+    include_str!("script/colors.lua"),
+    "\n",
     include_str!("script/position.lua"),
     "\n",
     include_str!("script/picture.lua"),

@@ -4,7 +4,7 @@
 //! Programs hand it their finished frames in the memory of the graphics card, as they would to the
 //! desktop, so nothing is put into them. [`screen`] is what they speak to, [`draw`] puts their windows
 //! where [`region`] says, [`glow`] makes light of them, [`filter`] shows them as on another screen, [`input`] passes on the keyboard and the mouse,
-//! whose pointer a game can [`lock`], [`displays`] is about where all this shows, and [`capture`] gives
+//! whose pointer a game can [`lock`], [`color`] and [`hdr`] are about films with a high dynamic range, [`displays`] is about where all this shows, and [`capture`] gives
 //! Hub what is on the screen, to be recorded.
 //! It starts nothing, and gamepads are read by the programs from the system and never come by here.
 
@@ -15,6 +15,7 @@ mod backend;
 mod capture;
 #[cfg(feature = "direct")]
 mod cards;
+mod color;
 mod desktop;
 #[cfg(feature = "direct")]
 mod direct;
@@ -27,6 +28,7 @@ mod draw;
 mod edid;
 mod filter;
 mod glow;
+mod hdr;
 mod input;
 mod lock;
 mod mouse;

@@ -119,15 +119,25 @@ impl Look {
 
 /// Something to draw into, of the size it had last.
 #[derive(Default)]
-struct Texture(Option<((i32, i32), GlesTexture)>);
+pub(crate) struct Texture(Option<((i32, i32), GlesTexture)>);
 
 impl Texture {
     /// It with this `size`.
     fn of(&mut self, renderer: &mut GlesRenderer, size: (i32, i32)) -> Result<&mut GlesTexture> {
+        self.with_colors(renderer, size, Fourcc::Abgr8888)
+    }
+
+    /// The same, for which a pixel is always written with these `colors`.
+    pub fn with_colors(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        size: (i32, i32),
+        colors: Fourcc,
+    ) -> Result<&mut GlesTexture> {
         let texture = match self.0.take() {
             Some((had, texture)) if had == size => texture,
             _ => {
-                let made = Offscreen::create_buffer(renderer, Fourcc::Abgr8888, size.into());
+                let made = Offscreen::create_buffer(renderer, colors, size.into());
                 made.map_err(|error| anyhow!("there is no room for it: {error}"))?
             }
         };
@@ -136,7 +146,7 @@ impl Texture {
 }
 
 /// All of a `texture`, as large as `size`.
-fn plain(
+pub(crate) fn plain(
     renderer: &GlesRenderer,
     texture: &GlesTexture,
     size: (i32, i32),
@@ -280,4 +290,4 @@ impl Filters {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

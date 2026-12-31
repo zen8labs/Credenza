@@ -101,6 +101,7 @@ These can only be changed in Credenza: settings of single games and collections,
 | `display` | `automatic`, or a display such as `DEL-A0B1-7`: its maker, its model and its number, or where it is plugged in. On a desktop always the latter, such as `HDMI-A-1` |
 | `display.modes` | `none`, or how displays show something, such as `DEL-A0B1-7=1920x1080@59.94`. Without a desktop only. It counts at once, and nobody asks whether to keep it |
 | `display.variable` | `none`, or the displays with a variable refresh rate for games and videos, such as `DEL-A0B1-7`. Without a desktop only. It counts at once |
+| `display.hdr` | `none`, or the displays that show HDR videos in HDR, such as `DEL-A0B1-7`. Without a desktop only. It counts at once |
 | `keyboard.layout` | `system`, or a layout such as `us`, `fr` and `de+nodeadkeys` |
 | `keyboard.delay` | `200` to `1000`: after how many milliseconds a key repeats |
 | `keyboard.rate` | `10` to `60`: how often it does so in a second |

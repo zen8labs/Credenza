@@ -196,6 +196,7 @@ pub fn displays(choice: &DisplayChoice, trial: bool) -> Option<String> {
         display: choice.display.clone(),
         modes: modes.collect(),
         variable: choice.variable.clone(),
+        hdr: choice.hdr.clone(),
         trial,
     })
 }
@@ -209,6 +210,7 @@ pub fn display(said: pipe::Display) -> Display {
         is_built_in: said.built_in,
         is_at_other_card: said.other_card,
         is_variable: said.variable,
+        has_hdr: said.hdr,
         modes: said.modes.into_iter().map(mode).collect(),
     }
 }

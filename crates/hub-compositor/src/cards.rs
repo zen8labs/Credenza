@@ -118,6 +118,7 @@ pub fn display(port: String, edid: Option<&[u8]>) -> Display {
         modes: Vec::new(),
         other_card: false,
         variable: false,
+        hdr: false,
     }
 }
 

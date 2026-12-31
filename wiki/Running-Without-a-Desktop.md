@@ -45,6 +45,10 @@ Credenza uses one display at a time: an external one if there is any, or else th
 
 **Variable refresh rate** has the display follow the frames of games and videos (FreeSync, G-Sync Compatible, HDMI VRR). It is off by default, and only listed if your display supports it. If the picture flickers, turn it off there, or with `credenza config unset display.variable`. It has not been tried on real displays yet.
 
+**HDR** shows HDR10 and HLG videos in HDR. It is off by default, and only listed if your display and graphics card support it. The display switches to HDR when such a video starts and back when it ends, and may go dark for a moment each time. Everything else stays in SDR. If the picture is wrong, turn it off there, or with `credenza config unset display.hdr`. It has not been tried on real displays yet.
+
+- With a [filter](Emulators-and-Settings#filters), videos are shown in SDR.
+- Recordings and screenshots are always in SDR.
 - A running recording ends, and is saved, when the resolution changes.
 - With two graphics cards, the one your display is connected to does all the work. Connect the display to the faster one. Credenza restarts to switch between them.
 
@@ -67,7 +71,8 @@ To detect networks with a login page, NetworkManager must have its connectivity 
 
 - No suspend, and the display is not turned off when idle.
 - Programs that only support X11 cannot be shown.
-- No HDR, and only one display at a time.
+- Only one display at a time.
+- Emulated games are never shown in HDR.
 - Two external graphics cards in one computer are not supported.
 
 If something goes wrong, see [Troubleshooting](Troubleshooting#without-a-desktop).

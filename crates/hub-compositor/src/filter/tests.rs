@@ -106,7 +106,7 @@ render_elements! {
 
 /// Draws without a screen, with each graphics card there is.
 #[allow(unsafe_code, reason = "OpenGL is only there in C")]
-fn cards() -> Vec<(String, GlesRenderer)> {
+pub(crate) fn cards() -> Vec<(String, GlesRenderer)> {
     let devices = EGLDevice::enumerate().into_iter().flatten();
     let open = |device: EGLDevice| {
         // SAFETY: nothing else in the tests has a display.

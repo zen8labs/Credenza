@@ -11,6 +11,7 @@ use smithay::utils::{Physical, Size};
 
 use crate::backend::{MouseStyle, Shown};
 use crate::displays::{Looked, There, Wanted};
+use crate::hdr::Brightness;
 use crate::screen::Screen;
 
 /// Which there cannot be.
@@ -40,6 +41,18 @@ impl Direct {
     }
 
     pub fn varies(&self) -> bool {
+        match *self {}
+    }
+
+    pub fn brightness(&self) -> Option<Brightness> {
+        match *self {}
+    }
+
+    pub fn has_hdr(&self) -> bool {
+        match *self {}
+    }
+
+    pub fn set_hdr(&mut self, _: bool) -> bool {
         match *self {}
     }
 

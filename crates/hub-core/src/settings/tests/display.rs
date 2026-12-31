@@ -24,6 +24,7 @@ fn a_display_is_chosen_by_its_name() {
         "Resolution 3840 × 2160",
         "Refresh rate 60 Hz",
         "Variable refresh rate Off",
+        "HDR Off",
     ];
     assert_eq!(labels(&pages), expected);
     press(&mut pages, &[Confirm]);
@@ -62,7 +63,25 @@ fn only_a_display_that_can_wait_for_frames_is_asked_to() {
 
     there.all[0].is_variable = false;
     pages.set_preferences(with(there));
-    assert_eq!(labels(&pages).len(), 3);
+    assert!(!labels(&pages).contains(&"Variable refresh rate Off".into()));
+}
+
+#[test]
+fn only_a_display_that_can_show_hdr_is_asked_to() {
+    let mut there = displays(mode(3840, 2160, 60_000));
+    let mut pages = pages(with(there.clone()));
+    open(&mut pages, &["Display"]);
+    let tried = press(&mut pages, &[Down, Down, Down, Down, Confirm]);
+    let on = DisplayChoice {
+        hdr: ["tv".into()].into(),
+        ..DisplayChoice::default()
+    };
+    let expected = SettingsRequest::Display(DisplayRequest::Try(on));
+    assert_eq!(tried, Some(expected));
+
+    there.all[0].has_hdr = false;
+    pages.set_preferences(with(there));
+    assert!(!labels(&pages).contains(&"HDR Off".into()));
 }
 
 #[test]

@@ -68,9 +68,11 @@ use smithay::wayland::viewporter::ViewporterState;
 use crate::arrow::Arrow;
 use crate::backend::{Backend, MouseStyle};
 use crate::capture::Captures;
+use crate::color::{Colors, Encoding, encoding_of};
 use crate::displays::{Wanted, Wishes};
 use crate::filter::{Filters, Look};
 use crate::glow::Glow;
+use crate::hdr::Hdr;
 use crate::input::Pointer;
 use crate::lock::Lock;
 use crate::pace::{CatchUp, Pace, SOON};
@@ -100,6 +102,14 @@ pub struct Screen {
     pub(crate) look: Option<Look>,
     /// What makes it look so, once that was needed.
     pub(crate) filters: Option<Filters>,
+    /// What players are told of colors.
+    pub(crate) colors: Colors,
+    /// What makes usual colors of HDR and the other way around, once that was needed.
+    pub(crate) hdr: Option<Hdr>,
+    /// Whether what is played had HDR when that was looked at last.
+    pub(crate) had_hdr: bool,
+    /// Whether the display did not take HDR, so that it is not tried again for this player.
+    pub(crate) is_refused: bool,
     /// Speaks with Hub, if that is there.
     pub pipe: Option<Pipe>,
     /// Whether Shift+Tab is for Hub.
@@ -206,6 +216,7 @@ impl Screen {
         PointerConstraintsState::new::<Self>(&handle);
         RelativePointerManagerState::new::<Self>(&handle);
         Captures::offer(&handle);
+        Colors::offer(&handle);
 
         let properties = PhysicalProperties {
             size: (0, 0).into(),
@@ -228,6 +239,10 @@ impl Screen {
             glow: None,
             look: None,
             filters: None,
+            colors: Colors::default(),
+            hdr: None,
+            had_hdr: false,
+            is_refused: false,
             pipe: None,
             has_overlay_key: false,
             windows: Default::default(),
@@ -300,6 +315,22 @@ impl Screen {
         self.is_paced && self.is_shown
     }
 
+    /// Whether what is played is written as HDR.
+    pub(crate) fn plays_hdr(&self) -> bool {
+        match self.film() {
+            Some(window) => encoding_of(window) == Encoding::Hdr,
+            // Another window of it may come.
+            None => self.had_hdr && self.plays && !self.is_ending,
+        }
+    }
+
+    /// The window of the player that is no dialog of it.
+    pub(crate) fn film(&self) -> Option<&WlSurface> {
+        let mut windows = self.seen(Layer::Player);
+        let window = windows.find(|window| window.parent().is_none());
+        window.map(ToplevelSurface::wl_surface)
+    }
+
     /// Whether the player is between two windows, or is about to end. What it showed stays.
     pub(crate) fn is_between(&self) -> bool {
         self.plays && self.is_shown && !self.has_player()
@@ -323,7 +354,8 @@ impl Screen {
                 (self.pace, self.catch_up) = (Pace::default(), CatchUp::default());
                 self.place(Region::Whole, false);
                 self.look = None;
-                self.settle_pace();
+                self.is_refused = false;
+                self.settle();
                 self.is_due = true;
             }
             Asked::Ends => self.is_ending = true,
@@ -346,6 +378,7 @@ impl Screen {
                     columns: columns.filter(|columns| *columns > 0),
                     lines: lines.filter(|lines| *lines > 0),
                 });
+                self.settle();
                 self.is_due = true;
             }
             Asked::Fullscreen { on } => self.backend.set_fullscreen(on),
@@ -353,12 +386,14 @@ impl Screen {
                 display,
                 modes,
                 variable,
+                hdr,
                 trial,
             } => {
                 let wanted = Wanted {
                     display,
                     modes,
                     variable,
+                    hdr,
                 };
                 self.want(wanted, trial);
             }
@@ -522,9 +557,8 @@ impl Screen {
     /// The window that is shown as [`look`](Self::look) says: not a dialog of the player.
     pub(crate) fn filtered_window(&self) -> Option<&WlSurface> {
         self.look?;
-        let mut windows = self.seen(Layer::Player);
-        let window = windows.find(|window| window.parent().is_none());
-        window.map(ToplevelSurface::wl_surface)
+        // It is about to have the usual colors, as it is told.
+        self.film().filter(|_| !self.plays_hdr())
     }
 
     /// Gives the keyboard to the window in front.
@@ -571,6 +605,7 @@ impl Screen {
         self.follow_lock();
         self.draw();
         self.popups.cleanup();
+        self.colors.answer();
         if let Err(error) = self.display.flush_clients() {
             tracing::warn!(%error, "a program cannot be told");
         }
@@ -742,9 +777,12 @@ impl Screen {
                 tracing::info!("the player shows its first frame");
                 self.is_shown = true;
                 self.say(&Said::Shown);
-                self.settle_pace();
+                self.settle();
             }
             self.pace.came(Instant::now());
+            if self.plays_hdr() != self.had_hdr {
+                self.settle();
+            }
         }
     }
 }

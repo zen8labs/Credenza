@@ -71,6 +71,6 @@ Interfaces for mpv, such as uosc, are shown on top of Credenza's controls. Remov
 
 ## Limits
 
-- No HDR: videos are shown in SDR.
+- HDR only [without a desktop](Running-Without-a-Desktop#displays). On a desktop, videos are shown in SDR.
 - mpv reads one gamepad at a time.
 - On the [bootable image](Bootable-Image), H.265 (HEVC) is not supported.

@@ -399,6 +399,7 @@ pub(super) const TEXTS: Texts = Texts {
         resolution: "Resolution",
         refresh_rate: "Refresh rate",
         variable_refresh_rate: "Variable refresh rate",
+        hdr: "HDR",
         hertz: |refresh| {
             // Two places are enough to tell them apart.
             let hertz = format!("{:.2}", f64::from(refresh) / 1000.0);

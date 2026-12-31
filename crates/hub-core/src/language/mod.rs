@@ -360,6 +360,8 @@ pub struct SettingsTexts {
     pub refresh_rate: &'static str,
     /// Whether the display waits for the frames of games and videos.
     pub variable_refresh_rate: &'static str,
+    /// Whether films with a high dynamic range are shown so.
+    pub hdr: &'static str,
     /// So many thousandths of a hertz.
     pub hertz: fn(u32) -> String,
     /// Whether to go on with a display that is tried out.

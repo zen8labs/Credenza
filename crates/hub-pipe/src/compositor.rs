@@ -69,6 +69,9 @@ pub struct Display {
     /// Whether it can wait for a frame, rather than show one at its own rate. A desktop does not say.
     #[serde(default)]
     pub variable: bool,
+    /// Whether it can show HDR. A desktop does not say.
+    #[serde(default)]
+    pub hdr: bool,
 }
 
 /// How what is played is to look.
@@ -133,6 +136,9 @@ pub enum Asked {
         /// The ids of those that are to wait for the frames of what is played, as far as they can.
         #[serde(default)]
         variable: BTreeSet<String>,
+        /// The ids of those that are to have HDR while something with that is played, as far as they can.
+        #[serde(default)]
+        hdr: BTreeSet<String>,
         /// Whether it is as before again after [`TRIAL`], unless this is asked for without a trial until
         /// then.
         #[serde(default)]

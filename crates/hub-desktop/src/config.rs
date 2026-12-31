@@ -62,6 +62,8 @@ pub enum Setting {
     DisplayModes,
     /// Which displays wait for the frames of games and videos.
     DisplayVariable,
+    /// Which displays show films with HDR so.
+    DisplayHdr,
     KeyLayout,
     KeyDelay,
     KeyRate,
@@ -137,6 +139,7 @@ impl Setting {
             Self::Display,
             Self::DisplayModes,
             Self::DisplayVariable,
+            Self::DisplayHdr,
             Self::KeyLayout,
             Self::KeyDelay,
             Self::KeyRate,
@@ -191,6 +194,7 @@ impl Setting {
             Self::Display => "display".into(),
             Self::DisplayModes => "display.modes".into(),
             Self::DisplayVariable => "display.variable".into(),
+            Self::DisplayHdr => "display.hdr".into(),
             Self::KeyLayout => "keyboard.layout".into(),
             Self::KeyDelay => "keyboard.delay".into(),
             Self::KeyRate => "keyboard.rate".into(),
@@ -413,10 +417,8 @@ impl Config<'_> {
                         .collect(),
                 )
             }
-            Setting::DisplayVariable => {
-                let ids = setup.displays.variable.into_iter();
-                Value::Array(ids.map(Value::from).collect())
-            }
+            Setting::DisplayVariable => ids(setup.displays.variable),
+            Setting::DisplayHdr => ids(setup.displays.hdr),
             Setting::KeyLayout => {
                 let layout = setup.keyboard.layout.as_ref().map(key_layouts::text);
                 layout.unwrap_or_else(|| SYSTEM.into()).into()
@@ -489,14 +491,20 @@ impl Config<'_> {
             let modes = values.map(modes_of).transpose()?.unwrap_or_default();
             return Ok(displays(move |choice| DisplayChoice { modes, ..choice }));
         }
-        if *setting == Setting::DisplayVariable {
-            let variable = match values {
+        if matches!(setting, Setting::DisplayVariable | Setting::DisplayHdr) {
+            let ids = match values {
                 None => BTreeSet::new(),
                 Some([none]) if none == NONE => BTreeSet::new(),
                 Some(ids) => ids.iter().cloned().collect(),
             };
-            ensure!(!variable.contains(""), "a display has a name");
-            return Ok(displays(move |choice| DisplayChoice { variable, ..choice }));
+            ensure!(!ids.contains(""), "a display has a name");
+            return Ok(match setting {
+                Setting::DisplayHdr => displays(move |choice| DisplayChoice { hdr: ids, ..choice }),
+                _ => displays(move |choice| DisplayChoice {
+                    variable: ids,
+                    ..choice
+                }),
+            });
         }
         let value = match values {
             None => None,
@@ -504,7 +512,10 @@ impl Config<'_> {
             Some(_) => bail!("it has one value"),
         };
         Ok(match *setting {
-            Setting::Folders(_) | Setting::DisplayModes | Setting::DisplayVariable => {
+            Setting::Folders(_)
+            | Setting::DisplayModes
+            | Setting::DisplayVariable
+            | Setting::DisplayHdr => {
                 unreachable!("seen to above")
             }
             Setting::Language => {
@@ -796,6 +807,11 @@ fn keyboard(then: impl FnOnce(KeyboardStyle) -> KeyboardStyle + 'static) -> Chan
     })
 }
 
+/// The displays with these `ids`.
+fn ids(ids: BTreeSet<String>) -> Value {
+    Value::Array(ids.into_iter().map(Value::from).collect())
+}
+
 /// The same for what to show on.
 fn displays(then: impl FnOnce(DisplayChoice) -> DisplayChoice + 'static) -> Change<'static> {
     change(move |storage| {
@@ -1020,6 +1036,7 @@ mod tests {
             ("display", "DEL-A0B1-7", "automatic"),
             ("display.modes", "a=b=1920x1080@59.94", "none"),
             ("display.variable", "DEL-A0B1-7", "none"),
+            ("display.hdr", "DEL-A0B1-7", "none"),
             ("background-music.video", "off", "default"),
             ("background-music.games", "/ü b.ogg", "default"),
             ("online", "on", "off"),
@@ -1048,6 +1065,7 @@ mod tests {
             ("time.format", "13h"),
             ("display.modes", "eDP-1=1920x1080"),
             ("display.variable", ""),
+            ("display.hdr", ""),
             ("time.zone", "Mars/Olympus_Mons"),
             ("volume.music", "101"),
             ("folders.games", "roms"),

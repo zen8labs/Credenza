@@ -29,6 +29,8 @@ pub struct Display {
     pub is_at_other_card: bool,
     /// Whether it can wait for the frames of a game or a video.
     pub is_variable: bool,
+    /// Whether it can show HDR.
+    pub has_hdr: bool,
 }
 
 /// What the user wants of displays, whether they are connected or not.
@@ -40,6 +42,8 @@ pub struct DisplayChoice {
     pub modes: BTreeMap<String, DisplayMode>,
     /// The ids of those that are to wait for the frames of games and videos.
     pub variable: BTreeSet<String>,
+    /// The ids of those that are to show films with HDR so.
+    pub hdr: BTreeSet<String>,
 }
 
 /// The displays there are, and what is chosen.
@@ -142,11 +146,31 @@ impl Displays {
 
     /// What to ask for, to have `display`, which shows now, wait for frames or not.
     pub(crate) fn as_variable(&self, display: &Display, on: bool) -> DisplayRequest {
+        self.turned(display, on, |choice| &mut choice.variable)
+    }
+
+    /// Whether the display that shows has HDR for films with that.
+    pub(crate) fn has_hdr(&self) -> bool {
+        let shown = self.shown();
+        shown.is_some_and(|(it, _)| it.has_hdr && self.choice.hdr.contains(&it.id))
+    }
+
+    /// What to ask for, to have films with HDR be shown so on `display`, which shows now, or not.
+    pub(crate) fn as_hdr(&self, display: &Display, on: bool) -> DisplayRequest {
+        self.turned(display, on, |choice| &mut choice.hdr)
+    }
+
+    fn turned(
+        &self,
+        display: &Display,
+        on: bool,
+        those: impl Fn(&mut DisplayChoice) -> &mut BTreeSet<String>,
+    ) -> DisplayRequest {
         let mut choice = self.choice.clone();
         if on {
-            choice.variable.insert(display.id.clone());
+            those(&mut choice).insert(display.id.clone());
         } else {
-            choice.variable.remove(&display.id);
+            those(&mut choice).remove(&display.id);
         }
         // Not every display bears it. Without it, all is as Hub itself always shows.
         match on {
@@ -200,6 +224,7 @@ pub(crate) mod tests {
             modes: vec![UHD, HD, FAST, mode(1920, 1080, 50_000)],
             is_at_other_card: false,
             is_variable: true,
+            has_hdr: true,
         };
         let panel = Display {
             id: "panel".into(),
@@ -220,7 +245,7 @@ pub(crate) mod tests {
         DisplayChoice {
             display: display.map(Into::into),
             modes: modes.collect(),
-            variable: BTreeSet::new(),
+            ..DisplayChoice::default()
         }
     }
 
@@ -278,9 +303,20 @@ pub(crate) mod tests {
         assert!(displays.is_variable());
         let off = DisplayRequest::Set(choice(None, &[]));
         assert_eq!(displays.as_variable(&tv, false), off);
+        // Nothing of that is about HDR.
+        assert!(!displays.has_hdr());
+        let hdr = DisplayChoice {
+            hdr: ["tv".into()].into(),
+            ..displays.choice.clone()
+        };
+        let tried = DisplayRequest::Try(hdr.clone());
+        assert_eq!(displays.as_hdr(&tv, true), tried);
+        displays.choice = hdr;
+        assert!(displays.has_hdr());
         // It may be another one by the same name.
         displays.all[0].is_variable = false;
-        assert!(!displays.is_variable());
+        displays.all[0].has_hdr = false;
+        assert!(!displays.is_variable() && !displays.has_hdr());
     }
 
     #[test]

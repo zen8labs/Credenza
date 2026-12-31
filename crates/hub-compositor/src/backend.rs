@@ -18,6 +18,7 @@ use hub_pipe::compositor::Display;
 
 use crate::direct::Direct;
 use crate::displays::{Looked, There, Wanted};
+use crate::hdr::Brightness;
 
 /// What Mesa calls itself where it draws by the processor.
 const PROCESSORS: [&str; 2] = ["llvmpipe", "softpipe"];
@@ -258,6 +259,30 @@ impl Backend {
         match self {
             Self::Window(_) => false,
             Self::Direct(direct) => direct.varies(),
+        }
+    }
+
+    /// How bright the display that shows gets with HDR, if it has that. A desktop is not asked for it.
+    pub fn brightness(&self) -> Option<Brightness> {
+        match self {
+            Self::Window(_) => None,
+            Self::Direct(direct) => direct.brightness(),
+        }
+    }
+
+    /// Whether the display has HDR now, so that all that is drawn has to be written so.
+    pub fn has_hdr(&self) -> bool {
+        match self {
+            Self::Window(_) => false,
+            Self::Direct(direct) => direct.has_hdr(),
+        }
+    }
+
+    /// Has the display have HDR, or not. Returns whether it is so now.
+    pub fn set_hdr(&mut self, on: bool) -> bool {
+        match self {
+            Self::Window(_) => !on,
+            Self::Direct(direct) => direct.set_hdr(on),
         }
     }
 

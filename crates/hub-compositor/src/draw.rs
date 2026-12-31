@@ -1,18 +1,21 @@
 //! Drawing what shows, whenever that changed and the desktop wants a new frame.
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::time::{Duration, Instant};
 
+use anyhow::Result;
 use calloop::timer::{TimeoutAction, Timer};
 use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
 use smithay::backend::renderer::element::render_elements;
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
+use smithay::backend::renderer::element::texture::TextureRenderElement;
 use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRenderElement};
 use smithay::backend::renderer::element::{Kind, RenderElementStates};
-use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::renderer::gles::element::TextureShaderElement;
+use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
 use smithay::desktop::PopupManager;
 use smithay::desktop::utils::{
     OutputPresentationFeedback, send_frames_surface_tree,
@@ -30,8 +33,10 @@ use smithay::wayland::presentation::Refresh;
 use hub_pipe::compositor::Layer;
 
 use crate::backend::Shown;
+use crate::color::{Encoding, encoding_of};
 use crate::filter::Filters;
 use crate::glow::Glow;
+use crate::hdr::Hdr;
 use crate::region::Fitted;
 use crate::screen::{Screen, frame_of};
 
@@ -41,6 +46,7 @@ render_elements! {
     Element<=GlesRenderer>;
     Window=Window,
     Shader=TextureShaderElement,
+    Whole=TextureRenderElement<GlesTexture>,
     Arrow=MemoryRenderBufferRenderElement<GlesRenderer>,
 }
 
@@ -107,6 +113,9 @@ impl Screen {
         }
         let size = self.backend.size();
         let draws_pointer = self.backend.draws_pointer();
+        let has_hdr = self.backend.has_hdr();
+        // Where the film is among them, if it is written as HDR.
+        let mut film = None;
         let filtered = self.filtered_window().cloned();
         let mut filtered = filtered.and_then(|window| Some((self.filter(&window)?, window)));
         let renderer = self.backend.renderer();
@@ -117,6 +126,9 @@ impl Screen {
                 continue;
             }
             let drawn = elements_of(renderer, surface, at.origin, at.scale, *kind);
+            if film.is_none() && encoding_of(surface) == Encoding::Hdr {
+                film = Some(elements.len()..elements.len() + drawn.len());
+            }
             elements.extend(drawn.into_iter().map(Element::Window));
         }
         if let Some(Some(glow)) = self.glow.as_ref().filter(|_| glows) {
@@ -124,8 +136,19 @@ impl Screen {
         }
         if let Some(at) = self.pointer.arrow_at().filter(|_| !draws_pointer) {
             match self.arrow.element(renderer, at, size.h) {
-                Ok(arrow) => elements.insert(0, Element::Arrow(arrow)),
+                Ok(arrow) => {
+                    elements.insert(0, Element::Arrow(arrow));
+                    film = film.map(|film| film.start + 1..film.end + 1);
+                }
                 Err(error) => tracing::warn!(%error, "the pointer cannot be drawn"),
+            }
+        }
+        let is_captured = self.captures.is_wanted();
+        let mut usual = None;
+        if has_hdr || film.is_some() {
+            match self.mix(elements, film, is_captured) {
+                Ok(mixed) => (elements, usual) = mixed,
+                Err(error) => return tracing::error!("a frame is lost: {error:#}"),
             }
         }
         let shown = match self.backend.show(&mut self.damage, &elements) {
@@ -141,10 +164,63 @@ impl Screen {
             }
         };
         self.pace.drew(Instant::now());
-        if self.captures.is_wanted() {
-            self.captures.take(self.backend.renderer(), size, &elements);
+        if is_captured {
+            let elements = usual.as_ref().unwrap_or(&elements);
+            self.captures.take(self.backend.renderer(), size, elements);
         }
         self.drawn = Some(states);
+    }
+
+    /// Has all of these `elements` be written as the display has it, though those at `film` are HDR and the others
+    /// are not. Returns them, and what they are with usual colors, if they are not written so and that `is_captured`.
+    fn mix(
+        &mut self,
+        mut elements: Vec<Element>,
+        film: Option<Range<usize>>,
+        is_captured: bool,
+    ) -> Result<(Vec<Element>, Option<Vec<Element>>)> {
+        let has_hdr = self.backend.has_hdr();
+        let size = self.backend.size();
+        let size = (size.w, size.h);
+        let renderer = self.backend.renderer();
+        let hdr = match &mut self.hdr {
+            Some(hdr) => hdr,
+            none => none.insert(Hdr::new(renderer)?),
+        };
+        // Without a film all is over nothing.
+        let film = film.unwrap_or(elements.len()..elements.len());
+        let behind = elements.split_off(film.end);
+        let film = elements.split_off(film.start);
+        let over = elements;
+        let mut shown = Vec::new();
+        if !has_hdr {
+            shown.extend(over);
+            shown.push(Element::Shader(hdr.soften(renderer, size, &film)?));
+            shown.extend(behind);
+            return Ok((shown, None));
+        }
+        // The frames of the film go to the display as they are, so nothing is done where nothing is.
+        let (has_over, has_behind) = (!over.is_empty(), !behind.is_empty());
+        if has_over {
+            shown.push(Element::Shader(hdr.over(renderer, size, &over)?));
+        }
+        let mut usual = None;
+        if is_captured {
+            let film = (!film.is_empty()).then(|| hdr.soften(renderer, size, &film));
+            usual = Some(film.transpose()?);
+        }
+        shown.extend(film);
+        if has_behind {
+            shown.push(Element::Whole(hdr.behind(renderer, size, &behind)?));
+        }
+        let Some(film) = usual else {
+            return Ok((shown, None));
+        };
+        let [over, behind] = hdr.usual(renderer, size)?;
+        let over = has_over.then_some(Element::Whole(over));
+        let behind = has_behind.then_some(Element::Whole(behind));
+        let usual = over.into_iter().chain(film.map(Element::Shader));
+        Ok((shown, Some(usual.chain(behind).collect())))
     }
 
     /// Has programs go on after this `time`, as nobody else says when to.
@@ -213,7 +289,17 @@ impl Screen {
         let whole = Rectangle::from_size((size.w, size.h).into());
         let at = Fitted::new(frame, whole, false);
         let elements = elements_of(renderer, &window, at.origin, at.scale, Kind::Unspecified);
-        if let Err(error) = glow.take(renderer, &elements) {
+        let taken = if encoding_of(&window) == Encoding::Hdr {
+            let hdr = match &mut self.hdr {
+                Some(hdr) => Ok(hdr),
+                none => Hdr::new(renderer).map(|hdr| none.insert(hdr)),
+            };
+            let usual = hdr.and_then(|hdr| hdr.soften_small(renderer, (size.w, size.h), &elements));
+            usual.and_then(|usual| glow.take(renderer, &[usual]))
+        } else {
+            glow.take(renderer, &elements)
+        };
+        if let Err(error) = taken {
             tracing::warn!("nothing glows: {error:#}");
         }
     }

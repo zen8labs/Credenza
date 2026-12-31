@@ -136,6 +136,8 @@ struct StoredDisplays {
     modes: BTreeMap<String, StoredMode>,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     variable: BTreeSet<String>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    hdr: BTreeSet<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -473,6 +475,7 @@ impl Settings {
             display: stored.chosen,
             modes: modes.collect(),
             variable: stored.variable,
+            hdr: stored.hdr,
         }
     }
 
@@ -491,6 +494,7 @@ impl Settings {
             chosen: choice.display,
             modes: modes.collect(),
             variable: choice.variable,
+            hdr: choice.hdr,
         };
         self.put_json(DISPLAYS, is_own.then_some(own));
     }
@@ -652,6 +656,7 @@ pub(crate) mod tests {
             display: Some("DEL-A0B1-7".into()),
             modes: [("DEL-A0B1-7".into(), mode), ("eDP-1".into(), mode)].into(),
             variable: ["DEL-A0B1-7".into()].into(),
+            hdr: ["DEL-A0B1-7".into()].into(),
         };
         settings.set_displays(choice.clone());
         assert_eq!(again(&settings).displays(), choice);
