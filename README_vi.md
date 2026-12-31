@@ -13,7 +13,7 @@
 
 [Video demo](https://youtu.be/51VVQfnSZNw) · [Cài đặt](#cài-đặt) · [Tài liệu](https://github.com/zen8labs/Credenza/wiki) · [Báo lỗi](https://github.com/zen8labs/Credenza/issues) · [English](./README.md)
 
-<img src="./wiki/images/library.webp" alt="Thư viện video trong Credenza">
+<a href="https://youtu.be/51VVQfnSZNw"><img src="./assets/demo.webp" alt="Credenza trong 46 giây: thư viện, game, nhạc và trình duyệt mở ngay trên game"></a>
 
 </div>
 
