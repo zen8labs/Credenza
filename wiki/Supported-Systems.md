@@ -25,8 +25,8 @@ Credenza knows 38 consoles, plus PC games and Xbox 360. This page is the cheat s
 | Famicom Disk System | `famicomdisksystem`, `fds` | **`fds`**, `zip`, `7z` | `fceumm` |
 | Super Nintendo | `supernintendo`, `snes`, `sfc`, `superfamicom`, `snesna` | **`sfc`**, **`smc`**, `zip`, `7z` | `snes9x` |
 | Nintendo 64 | `nintendo64`, `n64` | **`n64`**, **`z64`**, **`v64`**, `zip`, `7z` | `mupen64plus_next` |
-| GameCube | `gamecube`, `gc`, `ngc` | **`gcm`**, `iso`, `rvz`, `gcz`, `ciso`, `wia` | `dolphin` |
-| Wii | `wii` | **`wbfs`**, `iso`, `rvz`, `gcz`, `ciso`, `wia`, `wad` | `dolphin` |
+| GameCube | `gamecube`, `gc`, `ngc` | **`gcm`**, `iso`, `rvz`, `gcz`, `ciso`, `wia`, `dol` | `dolphin` |
+| Wii | `wii` | **`wbfs`**, `iso`, `rvz`, `gcz`, `ciso`, `wia`, `wad`, `dol` | `dolphin` |
 | Game Boy | `gameboy`, `gb`, `gbc`, `gameboycolor` | **`gb`**, **`gbc`**, `zip`, `7z` | `gambatte` |
 | Game Boy Advance | `gameboyadvance`, `gba` | **`gba`**, `zip`, `7z` | `mgba` |
 | Nintendo DS | `nintendods`, `nds`, `ds` | **`nds`**, `zip`, `7z` | `melondsds` |

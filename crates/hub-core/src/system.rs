@@ -274,7 +274,7 @@ impl System {
                 databases: &["Nintendo - GameCube"],
                 folders: &["gc", "ngc"],
                 own: &["gcm"],
-                shared: &["iso", "rvz", "gcz", "ciso", "wia"],
+                shared: &["iso", "rvz", "gcz", "ciso", "wia", "dol"],
                 archives: false,
                 core: Some("dolphin"),
             },
@@ -283,7 +283,7 @@ impl System {
                 databases: &["Nintendo - Wii"],
                 folders: &[],
                 own: &["wbfs"],
-                shared: &["iso", "rvz", "gcz", "ciso", "wia", "wad"],
+                shared: &["iso", "rvz", "gcz", "ciso", "wia", "wad", "dol"],
                 archives: false,
                 core: Some("dolphin"),
             },
@@ -801,9 +801,11 @@ mod tests {
         assert_eq!(System::from_extension("SFC"), Some(System::Snes));
         assert_eq!(System::from_extension("fds"), Some(System::FamicomDisk));
         assert!(!System::Nes.accepts("fds"));
-        for shared in ["zip", "bin", "md", "iso", "chd", "rvz", "txt"] {
+        for shared in ["zip", "bin", "md", "iso", "chd", "rvz", "txt", "dol"] {
             assert_eq!(System::from_extension(shared), None, "{shared}");
         }
+        assert!(System::GameCube.accepts("dol"));
+        assert!(System::Wii.accepts("dol"));
         assert!(System::Genesis.accepts("md"));
         assert!(System::Snes.accepts("ZIP"));
         assert!(!System::Snes.accepts("md"));
