@@ -4,6 +4,7 @@
 
 import { Scene, Theme } from "@credenza/contract.slint";
 import { Frame } from "@shared/frame.slint";
+import { Palette } from "@shared/palette.slint";
 import { Shading } from "@shared/shading.slint";
 import { Glass } from "@shared/shell-glass.slint";
 import { FilterPanel } from "@shell/credenza/panel.slint";
@@ -43,7 +44,7 @@ export component Page inherits Rectangle {
     in property <length> beside;
     in property <string> key: Frame.heading;
     // What is left free at the edges of the window.
-    in property <length> side: 24px;
+    property <length> side: Palette.side;
     in property <length> foot: 24px;
 
     // Another theme comes out of its own background.

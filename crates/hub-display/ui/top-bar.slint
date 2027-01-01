@@ -201,7 +201,7 @@ export component TopBar inherits Rectangle {
     // are worked out rather than laid out, so that the light under it and all others glide along.
     property <length> slot: 64px;
     property <length> named: title.preferred-width + 32px;
-    // The pictures begin where the pages of the shell do.
+    // The pictures begin where the pages do.
     property <length> edge: Palette.side - 20px;
     property <int> last: root.tabs.length - 1;
     property <bool> on-settings: root.active-tab == root.last;
@@ -222,8 +222,11 @@ export component TopBar inherits Rectangle {
             height: Glass.bar-height;
 
             Rectangle {
-                x: root.on-settings ? root.settings-x : root.edge + root.active-tab * root.slot;
-                width: root.slot + root.named;
+                // Under the first tab it is out to the edge of the window.
+                property <length> out: root.active-tab == 0 ? root.edge : 0px;
+
+                x: root.on-settings ? root.settings-x : root.edge + root.active-tab * root.slot - self.out;
+                width: root.slot + root.named + self.out;
                 background: root.active ? Glass.lit : Glass.ink.with-alpha(0.14);
                 animate x, width { duration: 280ms; easing: ease-out-quart; }
                 animate background { duration: 200ms; }
@@ -289,7 +292,7 @@ export component TopBar inherits Rectangle {
             }
             // In the margin beside the time, so that nothing has to move for it.
             if root.recording: Rectangle {
-                x: root.width - Palette.side + 14px;
+                x: root.width - (Palette.side + self.width) / 2;
                 width: 12px;
                 height: 12px;
                 border-radius: 6px;
