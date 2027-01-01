@@ -80,6 +80,8 @@ impl Screen {
     /// these do not come just after one was drawn, and then wait for the next.
     pub fn wanted(&mut self) {
         self.is_wanted = true;
+        // Nobody says when the window gets to another display, and after its size changed it is still on the one before.
+        self.tell_mode();
         if self.catch_up.is_due(self.pace.waits()) {
             tracing::debug!("the player is to catch up");
             // It is answered with the next.

@@ -425,6 +425,19 @@ impl Screen {
     /// Takes in how large the window is. The player takes its part for a whole screen.
     pub fn resize(&mut self) {
         self.damage = self.backend.damage();
+        self.tell_mode();
+        self.captures.resize(self.backend.size());
+        for window in self.windows.iter().flatten() {
+            if window.is_initial_configure_sent() {
+                self.fit(window);
+            }
+        }
+        self.is_due = true;
+    }
+
+    /// Tells programs how large the part of the player is, and how often the display shows something new, if that
+    /// is not as before.
+    pub(crate) fn tell_mode(&mut self) {
         let area = self.area(Layer::Player);
         let mode = Mode {
             size: (area.size.w, area.size.h).into(),
@@ -440,13 +453,6 @@ impl Screen {
                 .change_current_state(Some(mode), None, None, place);
             self.output.set_preferred(mode);
         }
-        self.captures.resize(self.backend.size());
-        for window in self.windows.iter().flatten() {
-            if window.is_initial_configure_sent() {
-                self.fit(window);
-            }
-        }
-        self.is_due = true;
     }
 
     /// Gives the player another `region`, with this `light` around it or none.

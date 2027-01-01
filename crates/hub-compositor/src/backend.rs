@@ -176,7 +176,9 @@ impl Backend {
                 let monitor = window.current_monitor();
                 let monitor = monitor.or_else(|| window.available_monitors().next());
                 let refresh = monitor.and_then(|monitor| monitor.refresh_rate_millihertz());
-                refresh.and_then(|refresh| i32::try_from(refresh).ok())
+                let refresh = refresh.and_then(|refresh| i32::try_from(refresh).ok());
+                // Some have none to tell.
+                refresh.filter(|refresh| *refresh > 0)
             }
             Self::Direct(direct) => direct.refresh(),
         }
