@@ -11,6 +11,7 @@ use hub_core::{
 use hub_players::comic::{self, ComicReader};
 use hub_players::emulator::Emulators;
 use hub_players::files;
+use hub_players::graphics::{Card, draw_on};
 use hub_players::mpv::{self, Begin, VideoPlayer};
 use hub_players::music::{self, Listening, MusicPlayer, Track};
 use hub_players::photo::{self, PhotoViewer};
@@ -18,6 +19,7 @@ use hub_players::retroarch::Install;
 use hub_traits::LaunchPlan;
 
 use crate::dirs::Dirs;
+use crate::graphics;
 use crate::input::SharedInput;
 use crate::own_screen;
 use crate::programs::own_program;
@@ -30,6 +32,8 @@ pub struct Players {
     pub music: MusicPlayer,
     pub comics: ComicReader,
     pub photos: PhotoViewer,
+    /// What games can be drawn by.
+    pub graphics_cards: Vec<Card>,
     /// The file with those it is to show.
     photo_list: PathBuf,
     /// Where what mpv lacks is.
@@ -55,9 +59,19 @@ impl Players {
             music: MusicPlayer::new(own_program(music::PROGRAM)),
             comics: ComicReader::new(own_program(comic::PROGRAM)),
             photos: PhotoViewer::new(own_program(photo::PROGRAM)),
+            graphics_cards: graphics::cards(Path::new("/")),
             photo_list: dirs.photo_list.clone(),
             codecs: dirs.codecs.clone(),
             input,
+        }
+    }
+
+    /// Has a game drawn by the card with the id `chosen`, if that is there.
+    pub fn drawn_by(&self, chosen: Option<&String>, plan: LaunchPlan) -> LaunchPlan {
+        let mut cards = self.graphics_cards.iter();
+        match cards.find(|card| Some(&card.shown.id) == chosen) {
+            Some(card) => draw_on(plan, card),
+            None => plan,
         }
     }
 

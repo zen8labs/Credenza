@@ -1,6 +1,7 @@
 use super::*;
 use crate::collections::{Contents, Own};
 use crate::emulator::{Emulator, Offer, Upkeep};
+use crate::hardware::GraphicsCard;
 use crate::player::{GameSettings, Graphics};
 use crate::system::System;
 use crate::view::ViewControl;
@@ -787,6 +788,48 @@ fn how_an_emulator_draws_3d_is_asked_if_hub_installed_it() {
     app.set_preferences(preferences);
     let rows = labels(&app);
     assert!(!rows.iter().any(|row| row.starts_with("3D")), "{rows:?}");
+}
+
+#[test]
+fn a_game_can_have_a_graphics_card_of_its_own_whatever_plays_it() {
+    let card = |id: &str| GraphicsCard {
+        id: id.into(),
+        name: id.to_uppercase(),
+    };
+    let emulator = Emulator {
+        id: "1".into(),
+        name: "ares".into(),
+        program: "/opt/ares".into(),
+        arguments: "{game}".into(),
+        scripts: Default::default(),
+        version: None,
+    };
+    for (console, plays) in [("SNES", None), ("SNES", Some("1")), ("PC", None)] {
+        let mut preferences = Preferences {
+            graphics_cards: vec![card("slow"), card("fast")],
+            emulators: vec![emulator.clone()],
+            ..Preferences::default()
+        };
+        let settings = |card: &str, emulator: Option<&str>| GameSettings {
+            card: Some(card.into()),
+            emulator: emulator.map(Into::into),
+            ..GameSettings::default()
+        };
+        let players = &mut preferences.players;
+        players.set_games(Scope::Kind(ContentKind::Game), settings("fast", None));
+        let scope = Scope::Group(Group::System(console.into()));
+        let of_console = GameSettings {
+            card: None,
+            ..settings("", plays)
+        };
+        players.set_games(scope, of_console);
+        let mut app = AppState::new(Library::from_items(vec![game("A", console)]));
+        app.set_preferences(preferences);
+        press(&mut app, &[Right, Right, Menu, Confirm]);
+        let mut rows = listed(&app).into_iter();
+        let row = rows.find(|row| row.label == "Graphics card").unwrap();
+        assert_eq!(shown(&row), "Not set · FAST", "{console} {plays:?}");
+    }
 }
 
 #[test]

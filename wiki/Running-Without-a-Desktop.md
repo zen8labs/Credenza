@@ -50,7 +50,7 @@ Credenza uses one display at a time: an external one if there is any, or else th
 - With a [filter](Emulators-and-Settings#filters), videos are shown in SDR.
 - Recordings and screenshots are always in SDR.
 - A running recording ends, and is saved, when the resolution changes.
-- With two graphics cards, the one your display is connected to does all the work. Connect the display to the faster one. Credenza restarts to switch between them.
+- With two graphics cards, the one your display is connected to does all the work. Connect the display to the faster one, or have only [games](Emulators-and-Settings#graphics-card) run on that. Credenza restarts to switch between them.
 
 ## Input
 

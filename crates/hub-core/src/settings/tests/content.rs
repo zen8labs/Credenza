@@ -94,6 +94,39 @@ fn a_game_has_a_part_of_the_screen_where_that_can_be() {
 }
 
 #[test]
+fn games_are_drawn_by_the_card_that_is_chosen() {
+    let card = |id: &str, name: &str| GraphicsCard {
+        id: id.into(),
+        name: name.into(),
+    };
+    let mut preferences = Preferences {
+        graphics_cards: vec![card("0:2", "Intel")],
+        ..preferences()
+    };
+    let has_row = |pages: &SettingsPages| {
+        let mut rows = labels(pages).into_iter();
+        rows.any(|row| row.starts_with("Graphics card"))
+    };
+    let mut alone = pages(preferences.clone());
+    open(&mut alone, &["Games"]);
+    assert!(!has_row(&alone), "there is nothing to choose");
+
+    preferences.graphics_cards.push(card("1:0", "NVIDIA"));
+    let mut pages = pages(preferences.clone());
+    open(&mut pages, &["Games", "Graphics card"]);
+    assert_eq!(labels(&pages), ["Not set ✓", "Intel ", "NVIDIA "]);
+    let set = set_up(&mut pages, &[Down, Down, Confirm]);
+    assert_eq!(set.card.as_deref(), Some("1:0"));
+    assert!(labels(&pages).contains(&"Graphics card NVIDIA".into()));
+
+    // It was taken out since.
+    preferences.players = pages.preferences.players.clone();
+    preferences.graphics_cards[1] = card("2:0", "AMD");
+    pages.set_preferences(preferences);
+    assert!(labels(&pages).contains(&"Graphics card Not set".into()));
+}
+
+#[test]
 fn what_a_theme_lets_users_change_has_a_control_of_its_kind() {
     let option = |value: &str| FieldOption {
         value: value.into(),

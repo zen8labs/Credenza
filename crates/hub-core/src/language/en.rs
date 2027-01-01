@@ -572,6 +572,7 @@ pub(super) const TEXTS: Texts = Texts {
             Mode::Fullscreen => "Full screen",
             Mode::Decorated => "Decorated",
         },
+        graphics_card: "Graphics card",
         integer_scale: "Integer scaling",
         smooth: "Smoothing",
         scale: "3D resolution",

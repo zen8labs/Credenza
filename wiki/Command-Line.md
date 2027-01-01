@@ -118,6 +118,7 @@ These can only be changed in Credenza: settings of single games and collections,
 | `games.aspect` | `core`, `4:3`, `16:9`, `square-pixels`, `stretched` |
 | `games.mode` | `fullscreen`, `decorated` |
 | `games.filter` | `off`, `crt`, `curved-crt`, `lcd`, `sharp` |
+| `games.card` | Which graphics card runs games, by its place as in `lspci -D`, such as `0000:01:00.0` |
 | `games.integer-scale`, `.smooth`, `.resume`, `.rewind` | `on`, `off` |
 | `games.fast-forward` | `2`, `3`, `4`, `6`, `8`, `10` |
 | `games.run-ahead` | `0` to `4` |

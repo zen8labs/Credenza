@@ -50,7 +50,7 @@ use crate::drivers::{DriverRequest, Drivers};
 use crate::drives::Drive;
 use crate::edits::{Edit, Field, Target};
 use crate::emulator::{Emulator, Offer, Upkeep};
-use crate::hardware;
+use crate::hardware::{self, GraphicsCard};
 use crate::hidden::Hidden;
 use crate::idle::IdleShow;
 use crate::input::{GamepadStyle, InputStyle, KeyboardStyle, MouseStyle};
@@ -185,6 +185,8 @@ pub struct Preferences {
     pub bluetooth: Option<Bluetooth>,
     /// What the machine is made of. Nothing on a desktop, which can show that.
     pub hardware: Vec<hardware::Part>,
+    /// What games can be drawn by.
+    pub graphics_cards: Vec<GraphicsCard>,
     /// How it is with drivers that Fedora leaves out. None are missing on a desktop.
     pub drivers: Drivers,
     /// How far the machine is with updates. Nothing on a desktop, which sees to that.

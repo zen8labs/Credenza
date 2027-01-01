@@ -95,18 +95,25 @@ fn name_of_card(knows: &str) -> String {
                 .strip_prefix('=')
         })
     };
+    called(
+        said("ID_VENDOR_FROM_DATABASE"),
+        said("ID_MODEL_FROM_DATABASE"),
+    )
+}
+
+/// How a card is sold that is listed as this `model` by this `maker`.
+pub fn called(maker: Option<&str>, model: Option<&str>) -> String {
     let within = |text: &str| Some(text.split_once('[')?.1.split_once(']')?.0.to_owned());
-    let maker = said("ID_VENDOR_FROM_DATABASE").map(|maker| {
+    let maker = maker.map(|maker| {
         let word = maker.split([' ', ',']).next().unwrap_or(maker);
         within(maker).unwrap_or_else(|| word.into())
     });
-    let model = said("ID_MODEL_FROM_DATABASE");
     let model = model.map(|model| within(model).unwrap_or_else(|| model.into()));
     let words: Vec<_> = maker.into_iter().chain(model).collect();
     words.join(" ")
 }
 
-fn entries(folder: &Path) -> Vec<PathBuf> {
+pub fn entries(folder: &Path) -> Vec<PathBuf> {
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
     entries.map(|entry| entry.path()).collect()
 }

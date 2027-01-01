@@ -85,7 +85,7 @@ pub use emulator::{Emulator, GAME, Offer, RETROARCH, Upkeep};
 pub use favorites::Favorites;
 pub use filter::{Filter, Source};
 pub use genres::Genre;
-pub use hardware::{Part, PartKind, PartState};
+pub use hardware::{GraphicsCard, Part, PartKind, PartState};
 pub use hidden::Hidden;
 pub use hub::{Flow, Hub, TickOutcome};
 pub use idle::{IDLE_MINUTES, IdleShow};

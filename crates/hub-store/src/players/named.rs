@@ -17,6 +17,7 @@ const GAMES: Names = &[
     (ASPECT, ASPECT),
     (MODE, MODE),
     (FILTER, FILTER),
+    (CARD, CARD),
     (INTEGER_SCALE, INTEGER_SCALE),
     (SMOOTH, SMOOTH),
     (RESUME, RESUME),
@@ -89,7 +90,12 @@ impl PlayerSetting {
         self.name
     }
 
-    /// Every value it can have; `None` for the id of an emulator, which can be any there is.
+    /// Whether it is the graphics card.
+    pub fn is_card(self) -> bool {
+        self.stored == CARD
+    }
+
+    /// Every value it can have; `None` for the id of an emulator or a graphics card, which can be any there is.
     pub fn values(self) -> Option<Vec<String>> {
         fn names<T>(all: &[(T, &str)]) -> Vec<String> {
             all.iter().map(|(_, name)| name.to_string()).collect()
@@ -98,7 +104,7 @@ impl PlayerSetting {
             all.into_iter().map(|number| number.to_string()).collect()
         }
         Some(match self.stored {
-            EMULATOR => return None,
+            EMULATOR | CARD => return None,
             SCALE => numbers(SCALES),
             ANTIALIASING => numbers(SAMPLES),
             ASPECT => names(&ASPECTS),

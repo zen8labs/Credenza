@@ -30,6 +30,7 @@ impl SettingsPages {
                 rows.push(Row::new(emulators, Action::Open(Page::Emulators)));
                 rows.extend(self.mode_for_all());
                 rows.push(self.browsed_filter());
+                rows.extend(self.card_for_all());
                 let pc_games = self.texts().player.pc_games;
                 rows.push(Row::new(pc_games, Action::Open(Page::PcGames)));
                 if !self.consoles_with_games().is_empty() {

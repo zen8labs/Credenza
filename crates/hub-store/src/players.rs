@@ -150,6 +150,7 @@ const ASPECT: &str = "aspect";
 const MODE: &str = "mode";
 /// What it was called before, with one of [`PLACEMENTS`].
 const PLACEMENT: &str = "placement";
+const CARD: &str = "card";
 const INTEGER_SCALE: &str = "integer-scale";
 const SMOOTH: &str = "smooth";
 const RESUME: &str = "resume";
@@ -490,6 +491,7 @@ fn rows(settings: &GameSettings) -> Vec<(&'static str, String)> {
         shader,
         aspect,
         mode,
+        card,
         integer_scale,
         smooth,
         scale,
@@ -518,6 +520,7 @@ fn rows(settings: &GameSettings) -> Vec<(&'static str, String)> {
         (FILTER, filter),
         (ASPECT, aspect),
         (MODE, mode.and_then(|mode| name_in(&MODES, mode))),
+        (CARD, card.clone()),
         (INTEGER_SCALE, integer_scale.map(|on| on.to_string())),
         (SMOOTH, smooth.map(|on| on.to_string())),
         (SCALE, scale.map(|times| times.to_string())),
@@ -547,6 +550,7 @@ fn set(settings: &mut GameSettings, name: &str, value: &str) -> Option<()> {
         ASPECT => settings.aspect = Some(value_in(&ASPECTS, value)?),
         MODE => settings.mode = Some(value_in(&MODES, value)?),
         PLACEMENT => settings.mode = Some(value_in(&PLACEMENTS, value)?),
+        CARD => settings.card = Some(value.into()),
         INTEGER_SCALE => settings.integer_scale = Some(on()?),
         SMOOTH => settings.smooth = Some(on()?),
         RESUME => settings.resume = Some(on()?),
@@ -689,6 +693,7 @@ mod tests {
             shader: Some(Shader::Preset("crt/ü.slangp".into())),
             aspect: Some(Aspect::Wide),
             mode: Some(Mode::Decorated),
+            card: Some("0000:01:00.0".into()),
             integer_scale: Some(false),
             smooth: Some(true),
             scale: Some(3),
@@ -827,6 +832,7 @@ mod tests {
             SHADER,
             FILTER,
             ASPECT,
+            CARD,
             INTEGER_SCALE,
             SMOOTH,
             RESUME,

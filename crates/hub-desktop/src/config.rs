@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::dirs::Dirs;
+use crate::graphics;
 use crate::key_layouts;
 use crate::programs;
 use crate::setup::Setup;
@@ -702,7 +703,11 @@ impl Config<'_> {
             }
             Setting::Player(_, _, player) => {
                 if let Some(value) = value {
-                    let values = player.values().unwrap_or_else(|| self.emulators());
+                    let there = || match player.is_card() {
+                        true => graphics_cards(),
+                        false => self.emulators(),
+                    };
+                    let values = player.values().unwrap_or_else(there);
                     ensure!(values.iter().any(|one| one == value), wrong(value, values));
                 }
                 let value = value.map(String::from);
@@ -785,6 +790,12 @@ impl Done {
             set: Vec::new(),
         }
     }
+}
+
+/// The ids of what games can be drawn by.
+fn graphics_cards() -> Vec<String> {
+    let cards = graphics::cards(Path::new("/")).into_iter();
+    cards.map(|card| card.shown.id).collect()
 }
 
 /// A change that cannot fail.
@@ -1090,6 +1101,7 @@ mod tests {
             ("folders.games", "roms"),
             ("theme.games", "none"),
             ("games.scale", "3"),
+            ("games.card", "the fast one"),
             ("games.playstation-2.emulator", "pcsx2"),
             ("key.tmdb", " "),
         ] {

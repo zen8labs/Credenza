@@ -711,7 +711,7 @@ changed it, and add a new number for a new decision. Numbers are never used agai
 - **0105 — The graphics card that has the display does all the work** without a desktop: Hub, games and videos (`cards.rs`). No picture goes from one card to another.
   Of several cards with displays it is the one of the display that is chosen, then one that is plugged in, then the one in the processor.
   - *Why not the faster card for games, as notebooks do it:* that takes a way for pictures between each two makers, and the player can only be on one of them. *Cost:* where the socket belongs to the
-    weaker card, games run on that.
+    weaker card, games run on that. Changed by ADR-0118: the user can choose another card for games.
   - Another card takes another compositor, so Hub starts anew: when a display of it is chosen, and when the display that shows is pulled out and another card has one. Not while something is played,
     and only after two seconds, as some televisions seem to be pulled out for a moment. What the compositor needs for its choice is in the database, which is therefore opened before the screen.
   - The other cards are read from `/sys` and not opened, so that one that sleeps goes on doing that.
@@ -721,6 +721,14 @@ changed it, and add a new number for a new decision. Numbers are never used agai
   - *An update after which the processor draws, and a card did before,* is undone (ADR-0103). Hub says in a file which of them it is.
   - Two cards that are both plugged in are not supported: it takes one of them by the same rule, and nobody tries that.
   - *Tried* with virtual cards only: a late driver, none at all, two cards, one that is taken away, and such an update.
+- **0118 — The user can choose which graphics card draws games**, for all, a console or one game (`graphics.rs` in `hub-players` and `hub-desktop`). Notebooks have two, and most emulators take
+  the first that Vulkan names, which is the weaker one. The row is only there with two cards that can draw.
+  - *Only games:* Hub, its compositor and videos stay where the display is. So a card that shows nothing can be chosen against in Hub, and the faster one sleeps while nobody plays.
+  - *The game is told by variables*, as no emulator is asked the same way: `MESA_VK_DEVICE_SELECT=<model>!`, with which Vulkan names no other card, and for OpenGL those of NVIDIA or `DRI_PRIME`. With a card of
+    Mesa, EGL is told to ask Mesa only, as it would ask NVIDIA first. All were tried with both drivers in the sandbox and outside, by asking Vulkan and EGL what they draw with.
+  - *Not by place for Vulkan:* `DRI_PRIME` with a place and `MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE` named the other card instead of that by NVIDIA. *Cost:* of two cards of the same model, Vulkan takes the first.
+  - *It is remembered by its place on the PCI bus.* One that is gone counts as not chosen, and nothing is said about it.
+  - *No automatic choice of the faster one:* it takes more power, its pictures have to go to the other card, and on a battery it may not even be faster.
 - **0106 — Drivers that Fedora leaves out come from RPM Fusion, once the user agrees** (`drivers.rs`, and `update-system drivers-…`), and only where Hub is all there is.
   Changed by ADR-0108: those for Intel and AMD are in the image, so nobody is asked about them any more.
   Now that is what encodes H.264 on cards by Intel and AMD, without which there are no videos of the screen.

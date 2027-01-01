@@ -48,6 +48,7 @@ mod folders;
 mod frontend;
 mod fs;
 mod gallery;
+mod graphics;
 mod handoff;
 mod hardware;
 mod http;

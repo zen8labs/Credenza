@@ -2,6 +2,7 @@
 
 use crate::emulator::RETROARCH;
 use crate::filter::Filter;
+use crate::hardware::GraphicsCard;
 use crate::library::ContentKind;
 use crate::player::{
     Aspect, ComicSettings, Core, FAST_FORWARD, GameSettings, Graphics, Installed, LANGUAGES,
@@ -310,6 +311,7 @@ impl SettingsPages {
                 };
                 rows.extend(self.mode_row(&set));
                 rows.extend(self.filter_row(&set));
+                rows.extend(self.card_row(&set));
                 // What is left is for emulators.
                 return rows;
             }
@@ -324,6 +326,7 @@ impl SettingsPages {
                 };
                 rows.extend(self.mode_row(&set));
                 rows.extend(self.filter_row(&set));
+                rows.extend(self.card_row(&set));
                 self.add_picture_rows(&mut rows, &set, graphics);
                 return rows;
             }
@@ -356,6 +359,7 @@ impl SettingsPages {
         if !matches!(scopes[0], Scope::Kind(_)) {
             rows.extend(self.mode_row(&set));
             rows.push(self.browsed_filter());
+            rows.extend(self.card_row(&set));
         }
         rows.push(self.optional(
             names.aspect_ratio,
@@ -394,14 +398,23 @@ impl SettingsPages {
         rows
     }
 
-    /// That row for all games, whatever plays them.
+    /// The row for how much of the screen all games have, whatever plays them.
     pub(super) fn mode_for_all(&self) -> Option<Row> {
+        self.mode_row(&self.changes_for_all())
+    }
+
+    /// The same for the graphics card that draws them.
+    pub(super) fn card_for_all(&self) -> Option<Row> {
+        self.card_row(&self.changes_for_all())
+    }
+
+    fn changes_for_all(&self) -> Changes<'_, GameSettings> {
         let own = self.preferences.players.games(&ALL_GAMES[0]);
-        self.mode_row(&Changes {
+        Changes {
             counts: own.clone(),
             own,
             request: &|settings| SettingsRequest::Game(ALL_GAMES[0].clone(), settings),
-        })
+        }
     }
 
     /// The same for photos.
@@ -491,6 +504,37 @@ impl SettingsPages {
             row.value(value)
         };
         self.preferences.decorates.then(row)
+    }
+
+    /// The row for the graphics card, if there are several.
+    fn card_row(&self, set: &Changes<'_, GameSettings>) -> Option<Row> {
+        let not_set = self.texts().settings.not_set;
+        let cards = &self.preferences.graphics_cards;
+        let of = |settings: &GameSettings| {
+            let id = settings.card.as_ref()?;
+            cards.iter().find(|card| card.id == *id)
+        };
+        let name = |card: &GraphicsCard| card.name.clone();
+        let value = self.own_or_counting(of(&set.own).map(name), of(&set.counts).map(name));
+        let choices: Vec<_> = std::iter::once(None)
+            .chain(cards.iter().map(Some))
+            .collect();
+        let row = || {
+            let row = self.choice(
+                self.texts().player.graphics_card,
+                &choices,
+                of(&set.own),
+                |card| card.map_or(not_set.into(), name),
+                |card| {
+                    (set.request)(GameSettings {
+                        card: card.map(|card| card.id.clone()),
+                        ..set.own.clone()
+                    })
+                },
+            );
+            row.value(value)
+        };
+        (cards.len() > 1).then(row)
     }
 
     /// The filters of Hub there are for the games that the open page is for.

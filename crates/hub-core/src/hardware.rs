@@ -9,6 +9,15 @@ pub struct Part {
     pub state: PartState,
 }
 
+/// A graphics card that games can be drawn by (ADR-0118).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct GraphicsCard {
+    /// Where it is in the machine, which it is chosen by.
+    pub id: String,
+    /// How it is sold, unlike any other here.
+    pub name: String,
+}
+
 /// In the order to list them.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum PartKind {

@@ -1519,6 +1519,10 @@ impl Frontend {
                 .as_ref()
                 .map(|news| news.update.clone()),
             hardware: hardware::look(),
+            graphics_cards: {
+                let cards = self.session.players().graphics_cards.iter();
+                cards.map(|card| card.shown.clone()).collect()
+            },
             drivers: self.drivers.shown(&self.storage.settings.borrow()),
             output: setup.output,
             ends_computer: self.ends_computer.get(),

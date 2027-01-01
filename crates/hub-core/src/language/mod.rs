@@ -494,6 +494,8 @@ pub struct PlayerTexts {
     /// How much of the screen something has.
     pub mode: &'static str,
     pub mode_name: fn(Mode) -> &'static str,
+    /// What games are drawn by.
+    pub graphics_card: &'static str,
     pub integer_scale: &'static str,
     pub smooth: &'static str,
     /// How large 3D is drawn.

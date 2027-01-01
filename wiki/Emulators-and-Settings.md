@@ -26,6 +26,7 @@ Settings for all games are in **Settings › Games › Emulators › RetroArch**
 |---|---|
 | Display | [Full screen or decorated](Decorated-Mode-and-Overlay). For all games, it is in **Settings › Games** |
 | Filter | Make the picture look like an old television or a handheld, see [Filters](#filters). For all games, it is in **Settings › Games** |
+| Graphics card | Which card runs the game, if the computer has several, see [Graphics card](#graphics-card). For all games, it is in **Settings › Games** |
 | Aspect ratio | As the core says, 4:3, 16:9, square pixels or stretched |
 | Integer scaling | Scale by whole numbers only, for even pixels |
 | Smoothing | Blur the edges of pixels |
@@ -43,6 +44,16 @@ Settings for all games are in **Settings › Games › Emulators › RetroArch**
 > If a 3D game is slow, set **3D resolution** to 1× first.
 
 RetroArch's own menu is not available. Everything Credenza offers is in the settings above, and `retroarch.cfg` is written anew for each start.
+
+## Graphics card
+
+Many notebooks have two: one in the processor, which saves power, and a faster one. Games use the one that the system chooses, which is often the first. If a game is slow, choose the faster one in **Settings › Games › Graphics card**, or only for that console or game.
+
+- It works with every emulator and with PC games, from the next start of the game.
+- Credenza itself and videos stay where they are, so you can always change it back.
+- The faster card uses more power, and a notebook often slows it down while it runs on its battery.
+- An emulator in which you chose a card yourself may keep that one.
+- If the chosen card is not there any more, the system chooses again.
 
 ## Filters
 

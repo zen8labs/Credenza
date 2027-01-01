@@ -112,6 +112,9 @@ pub struct GameSettings {
     pub aspect: Option<Aspect>,
     /// How much of the screen it has. For every emulator, and for all games at once too.
     pub mode: Option<Mode>,
+    /// The [`GraphicsCard`](crate::GraphicsCard) that draws, by its id. For every emulator, and for all games at
+    /// once too. One that is not there is as good as none.
+    pub card: Option<String>,
     /// Whether to enlarge by whole numbers only.
     pub integer_scale: Option<bool>,
     /// Whether to smooth the enlarged picture.
@@ -158,6 +161,7 @@ impl GameSettings {
     fn or(self, other: &Self) -> Self {
         Self {
             mode: self.mode.or(other.mode),
+            card: self.card.or_else(|| other.card.clone()),
             emulator: self.emulator.or_else(|| other.emulator.clone()),
             buttons: self.buttons.or_else(|| other.buttons.clone()),
             keys: self.keys.or_else(|| other.keys.clone()),

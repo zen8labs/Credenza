@@ -1074,6 +1074,9 @@ impl Session {
             .players
             .gamepad_mappings(ContentKind::Game, self.gamepads());
         let plan = self.players.emulators.open_plan(emulator, &mappings);
+        let all_games = Scope::Kind(ContentKind::Game);
+        let settings = self.storage.players.borrow().games(&all_games);
+        let plan = self.players.drawn_by(settings.card.as_ref(), plan);
         // Without the borders that the desktop draws around windows.
         let frame = own_screen::is_on().then(Frame::whole);
         self.open_with(&emulator.name, plan, frame);
@@ -1133,6 +1136,7 @@ impl Session {
         let retroarch = &self.players.retroarch;
         let is_there = |chosen: &Installed| retroarch.has(chosen);
         let (settings, gone) = self.storage.players.borrow().for_game(game, is_there);
+        let drawn = |plan| self.players.drawn_by(settings.card.as_ref(), plan);
         let emulators = self.storage.emulators.borrow();
         let mut emulators = emulators.iter();
         let chosen = settings.emulator.as_ref();
@@ -1153,17 +1157,18 @@ impl Session {
                 arguments,
                 screen: screen.unwrap_or(USUAL_SCREEN),
             };
-            return Ok(self.players.emulators.launch_plan(
-                emulator,
-                game,
-                &settings,
-                &gamepads,
-                |path| std::fs::read_to_string(path),
-            ));
+            let plan =
+                self.players
+                    .emulators
+                    .launch_plan(emulator, game, &settings, &gamepads, |path| {
+                        std::fs::read_to_string(path)
+                    });
+            return Ok(drawn(plan));
         }
         if system == System::Pc {
             self.set_notice("");
-            return Ok(pc::launch_plan(&game.source, arguments, gamepad_mappings));
+            let plan = pc::launch_plan(&game.source, arguments, gamepad_mappings);
+            return Ok(drawn(plan));
         }
         self.report_gone(&gone);
         let style = self.storage.settings.borrow().gamepads();
@@ -1179,7 +1184,7 @@ impl Session {
         };
         let plan = retroarch.launch_plan(system, game, (&settings, anew), &gamepads, is_variable);
         let texts = &self.storage.texts().messages;
-        plan.inspect_err(|unplayable| {
+        plan.map(drawn).inspect_err(|unplayable| {
             self.fail(&match unplayable {
                 Unplayable::NoEmulator => (texts.no_emulator)(system.label()),
                 Unplayable::Incomplete => texts.incomplete.into(),

@@ -25,6 +25,7 @@ pub mod compositor;
 pub mod download;
 pub mod emulator;
 pub mod files;
+pub mod graphics;
 pub mod mpv;
 pub mod music;
 pub mod output;
