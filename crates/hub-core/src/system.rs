@@ -198,15 +198,15 @@ impl System {
                 core: Some("handy"),
             },
             System::Jaguar => Profile {
-                label: "Atari Jaguar",
-                databases: &["Atari - Jaguar"],
-                folders: &["jaguar"],
-                own: &["j64"],
-                shared: &["jag", "rom"],
-                archives: true,
-                core: Some("virtualjaguar"),
+            System::GameCube => Profile {
+                label: "Nintendo GameCube",
+                databases: &["Nintendo - GameCube"],
+                folders: &["gc", "ngc"],
+                own: &["iso", "gcm", "dol"],
+                shared: &[],
+                archives: false,
+                core: Some("dolphin"),
             },
-            System::ColecoVision => Profile {
                 label: "ColecoVision",
                 databases: &["Coleco - ColecoVision"],
                 folders: &["coleco"],
